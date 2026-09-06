@@ -1,0 +1,11 @@
+[project]
+name = "tap-2026-animaciones"
+version = "0.1.0"
+description = "Animaciones estilo 3blue1brown (Manim) de las soluciones del TAP 2026"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "manim>=0.21.0",
+]
+
+[tool.uv]
+package = false
