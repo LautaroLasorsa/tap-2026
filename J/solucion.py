@@ -20,8 +20,13 @@ R - L es multiplo de 3. La busqueda del par (i, j) se hace con mascaras de
 bits: para un i fijo, los j candidatos son la interseccion de cuatro
 conjuntos (los distintos de s[L], los distintos de s[i], los que cierran el
 hueco [i+1, j) y los que cierran el hueco [j+1, R)). Con enteros de Python
-como bitsets eso es una sola operacion, igual que el `bitset` del C++, y el
-costo total queda en O(N^3 / 64) con constante chica.
+como bitsets eso es una sola operacion, igual que el `bitset` del C++.
+
+Costo: O(N^2) intervalos por O(N) candidatos i por O(N / 64) palabras da
+O(N^4 / 64) en el peor caso. La cota se ve fea pero es muy floja: solo los
+i congruentes con L+1 modulo 3 entran al lazo y el `break` corta en el primer
+testigo, asi que en la practica el conteo de intersecciones queda cerca de
+O(N^2) y el total, cerca de O(N^3 / 64).
 
 Guardamos el DP dos veces: `dp[L]` es el conjunto de R validos para ese L
 (la fila) y `dpT[R]` el conjunto de L-1 validos para ese R (la traspuesta),

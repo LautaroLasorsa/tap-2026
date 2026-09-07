@@ -25,7 +25,9 @@ from manim import (  # noqa: E402
     Flash,
     Line,
     Rectangle,
+    ReplacementTransform,
     Scene,
+    SurroundingRectangle,
     Text,
     VGroup,
     Write,
@@ -40,6 +42,7 @@ from comun.estilo import (  # noqa: E402
     NEGATIVO,
     POSITIVO,
     TENUE,
+    TINTA,
     PaginaEnunciado,
     PanelCodigo,
     PanelVariables,
@@ -103,6 +106,37 @@ CASOS = [
 
 # Las jugadas del ejemplo del enunciado: AAPTTAPPT -> AAPTPT -> APT -> vacia.
 JUGADAS_DEMO = [4, 1, 0]
+
+# ------------------------------------------------------------------------- #
+# Datos del capitulo del bitset.
+#
+# Todo esto es el estado real de `solucion.py` sobre AAPTTAPPT (n = 9) en el
+# momento de evaluar el rango [0, 9) con i = 7: las cuatro mascaras se cruzan
+# y sobrevive un unico candidato, j = 8, que es justo el testigo que ya conto
+# la escena de la idea (la ficha 0 se va con la 7 y la 8).
+# ------------------------------------------------------------------------- #
+
+CADENA_BITS = "AAPTTAPPT"
+BITSET_L, BITSET_I, BITSET_R = 0, 7, 9
+
+MASCARAS_DEMO = [
+    ("dif[L]", "distintos de s[L]", [2, 3, 4, 6, 7, 8]),
+    ("dif[i]", "distintos de s[i]", [0, 1, 3, 4, 5, 8]),
+    ("dp[i+1]", "cierran [i+1, j)", [8]),
+    ("dpT[R]", "cierran [j+1, R)", [8]),
+]
+
+
+def etapas_interseccion(n: int) -> list[list[int]]:
+    """Los candidatos que van quedando al cruzar las mascaras de a una."""
+    quedan = list(range(n))
+    etapas = []
+    for _, _, bits in MASCARAS_DEMO:
+        prendidos = set(bits)
+        quedan = [k for k in quedan if k in prendidos]
+        etapas.append(list(quedan))
+    return etapas
+
 
 ENUNCIADO = [
     (
@@ -194,6 +228,82 @@ def ficha(c: str, lado: float = 0.62) -> VGroup:
     letra = Text(c, font=FUENTE_MONO, weight="BOLD", color=color, font_size=int(lado * 44))
     letra.move_to(caja)
     return VGroup(caja, letra)
+
+
+class FilaBits(VGroup):
+    """Un bitset dibujado: una celda por posicion, prendida si el bit esta en 1."""
+
+    def __init__(
+        self,
+        bits,
+        n: int,
+        lado: float = 0.36,
+        paso: float | None = None,
+        color=ACENTO,
+        con_indices: bool = False,
+    ):
+        super().__init__()
+        self.lado = lado
+        self.paso = lado + 0.08 if paso is None else paso
+        self.color = color
+        self.bits: set[int] = set()
+
+        self.celdas = VGroup()
+        for k in range(n):
+            celda = Rectangle(width=lado, height=lado, stroke_width=1.4)
+            celda.round_corners(0.05)
+            celda.move_to([self._x(k, n), 0, 0])
+            self.celdas.add(celda)
+        self.add(self.celdas)
+
+        if con_indices:
+            self.indices = VGroup()
+            for k in range(n):
+                rot = Text(str(k), font=FUENTE_MONO, color=TENUE, font_size=15)
+                rot.move_to([self._x(k, n), -lado / 2 - 0.22, 0])
+                self.indices.add(rot)
+            self.add(self.indices)
+
+        self.poner(bits)
+
+    def _x(self, k: int, n: int) -> float:
+        return (k - (n - 1) / 2) * self.paso
+
+    def _pintar(self, celda: Rectangle, prendido: bool) -> None:
+        if prendido:
+            celda.set_stroke(self.color, width=1.8, opacity=1.0)
+            celda.set_fill(self.color, opacity=0.72)
+        else:
+            celda.set_stroke(TENUE, width=1.2, opacity=0.5)
+            celda.set_fill(TENUE, opacity=0.05)
+
+    def poner(self, bits) -> None:
+        """Fija los bits de una, sin animar."""
+        self.bits = set(bits)
+        for k, celda in enumerate(self.celdas):
+            self._pintar(celda, k in self.bits)
+
+    def animar_a(self, bits) -> list:
+        """Animaciones para pasar a `bits`; solo toca las celdas que cambian."""
+        nuevos = set(bits)
+        anims = []
+        for k, celda in enumerate(self.celdas):
+            if (k in nuevos) == (k in self.bits):
+                continue
+            if k in nuevos:
+                anims.append(
+                    celda.animate.set_fill(self.color, opacity=0.72).set_stroke(
+                        self.color, width=1.8, opacity=1.0
+                    )
+                )
+            else:
+                anims.append(
+                    celda.animate.set_fill(TENUE, opacity=0.05).set_stroke(
+                        TENUE, width=1.2, opacity=0.5
+                    )
+                )
+        self.bits = nuevos
+        return anims
 
 
 class Cinta(VGroup):
@@ -343,6 +453,7 @@ class ProblemaJ(Scene):
         self.presentar()
         self.mostrar_enunciado()
         self.explicar_idea()
+        self.explicar_bitset()
         self.armar_tablero()
         for archivo, cadena, esperado in CASOS:
             self.correr_caso(archivo, cadena, esperado)
@@ -385,7 +496,7 @@ class ProblemaJ(Scene):
         pagina.move_to(ORIGIN)
 
         self.play(FadeIn(pagina, shift=UP * 0.2), run_time=0.9)
-        self.wait(tiempo_de_lectura(formato.texto_plano) + 2.0)
+        self.wait(tiempo_de_lectura(formato.texto_plano) + 0.4)
         self.play(FadeOut(pagina), run_time=0.6)
 
     # ------------------------------------------------------------------ #
@@ -414,7 +525,7 @@ class ProblemaJ(Scene):
             "cadena vacía: ¡ganó!", font=FUENTE_TEXTO, color=POSITIVO, font_size=34
         ).move_to(cinta)
         self.play(FadeIn(vacia, scale=1.3), run_time=0.7)
-        self.wait(1.0)
+        self.wait(0.7)
         self.play(FadeOut(cabecera), FadeOut(vacia), FadeOut(cinta), run_time=0.6)
 
     def idea_atascarse(self) -> None:
@@ -444,7 +555,7 @@ class ProblemaJ(Scene):
             "Ninguna ventana tiene los tres colores: perdió antes de empezar.", tam=26
         ).next_to(cinta, DOWN, buff=1.35)
         self.play(FadeIn(veredicto, shift=UP * 0.2), run_time=0.8)
-        self.wait(1.3)
+        self.wait(0.9)
         desvanecer_todo(self, tiempo=0.6)
 
     def idea_socios(self) -> None:
@@ -486,15 +597,272 @@ class ProblemaJ(Scene):
         ).arrange(DOWN, buff=0.18)
         moraleja.next_to(clave, DOWN, buff=0.3)
         self.play(FadeOut(clave), FadeIn(moraleja, shift=UP * 0.2), run_time=0.8)
-        self.wait(1.2)
+        self.wait(0.9)
 
         cierre = subtitulo(
             "Programación dinámica sobre intervalos, y solo los de largo múltiplo de 3.",
             tam=26,
         ).move_to(moraleja)
         self.play(FadeOut(moraleja), FadeIn(cierre, shift=UP * 0.2), run_time=0.8)
-        self.wait(1.4)
+        self.wait(0.9)
         desvanecer_todo(self, tiempo=0.7)
+
+    # ------------------------------------------------------------------ #
+    # El bitset: por que hace falta y como se simula con enteros de Python.
+    # ------------------------------------------------------------------ #
+
+    def explicar_bitset(self) -> None:
+        self.bitset_por_que()
+        self.bitset_entero_es_conjunto()
+        self.bitset_cuatro_mascaras()
+
+    @staticmethod
+    def _tabla_costo(filas, tam: float = 26, buff: float = 0.3) -> VGroup:
+        """Dos columnas: el costo en mono a la izquierda, el motivo a la derecha."""
+        costos = VGroup(
+            *[Text(a, font=FUENTE_MONO, color=DESTACADO, font_size=tam) for a, _ in filas]
+        )
+        costos.arrange(DOWN, aligned_edge=RIGHT, buff=buff)
+        motivos = VGroup()
+        for (_, b), costo in zip(filas, costos):
+            txt = Text(b, font=FUENTE_TEXTO, color=TENUE, font_size=tam)
+            txt.next_to(costos, RIGHT, buff=0.42)
+            txt.set_y(costo.get_center()[1])
+            motivos.add(txt)
+        return VGroup(costos, motivos)
+
+    def bitset_por_que(self) -> None:
+        cabecera = subtitulo(
+            "El DP cierra. Pero contemos qué cuesta llenarlo a mano.", tam=28
+        ).to_edge(UP, buff=0.85)
+        self.play(Write(cabecera), run_time=1.0)
+
+        cuenta = self._tabla_costo(
+            [
+                ("O(N^2)", "intervalos [L, R)"),
+                ("x O(N)", "candidatos i"),
+                ("x O(N)", "candidatos j"),
+            ]
+        )
+        cuenta.move_to([-0.35, 1.75, 0])
+        for k in range(3):
+            self.play(
+                FadeIn(cuenta[0][k], shift=RIGHT * 0.2),
+                FadeIn(cuenta[1][k]),
+                run_time=0.55 if k == 0 else 0.45,
+            )
+
+        x_der = cuenta[0][2].get_right()[0]
+        regla = Line([-2.35, 0.68, 0], [1.65, 0.68, 0]).set_stroke(TENUE, width=2)
+        total = Text("O(N^4)", font=FUENTE_MONO, weight="BOLD", color=NEGATIVO, font_size=44)
+        total.move_to([-0.35, 0.18, 0])
+        self.play(Create(regla), run_time=0.4)
+        self.play(FadeIn(total, scale=1.25), run_time=0.6)
+        pena = subtitulo("Con N de casi mil, eso es un billón de pasos.", tam=25)
+        pena.move_to([0, -0.6, 0])
+        self.play(FadeIn(pena, shift=UP * 0.15), run_time=0.6)
+        self.wait(0.8)
+
+        # El lazo de j es el que se va: pasa a ser una sola interseccion.
+        fila_j = VGroup(cuenta[0][2], cuenta[1][2])
+        tachon = Line(
+            fila_j.get_left() + LEFT * 0.1, fila_j.get_right() + RIGHT * 0.1
+        ).set_stroke(NEGATIVO, width=4)
+        self.play(Create(tachon), run_time=0.45)
+
+        nueva = self._tabla_costo([("x O(N/64)", "palabras de 64 bits")])
+        nueva.shift(
+            [
+                x_der - nueva[0][0].get_right()[0],
+                0.55 - nueva[0][0].get_center()[1],
+                0,
+            ]
+        )
+        arreglo = subtitulo(
+            "Los j de un i fijo salen de una sola intersección de conjuntos.", tam=25
+        )
+        arreglo.move_to([0, -1.95, 0])
+        self.play(
+            FadeIn(nueva, shift=UP * 0.15),
+            FadeOut(regla),
+            FadeOut(total),
+            FadeOut(pena),
+            run_time=0.6,
+        )
+        self.play(FadeIn(arreglo, shift=UP * 0.15), run_time=0.6)
+        self.wait(0.6)
+
+        regla_2 = Line([-2.35, -0.15, 0], [1.65, -0.15, 0]).set_stroke(TENUE, width=2)
+        nuevo_total = Text(
+            "O(N^4 / 64)", font=FUENTE_MONO, weight="BOLD", color=DESTACADO, font_size=44
+        )
+        nuevo_total.move_to([-0.35, -0.68, 0])
+        self.play(Create(regla_2), run_time=0.4)
+        self.play(FadeIn(nuevo_total, scale=1.2), run_time=0.6)
+        self.play(Flash(nuevo_total, color=DESTACADO, line_length=0.3), run_time=0.5)
+
+        remate = subtitulo(
+            "Y el break corta en el primer testigo: en la práctica, mucho menos.", tam=24
+        )
+        remate.move_to(arreglo)
+        self.play(ReplacementTransform(arreglo, remate), run_time=0.6)
+        self.wait(0.9)
+        desvanecer_todo(self, tiempo=0.6)
+
+    def bitset_entero_es_conjunto(self) -> None:
+        cabecera = subtitulo(
+            "Python no tiene bitset, pero sus enteros son de precisión arbitraria.",
+            tam=27,
+        ).to_edge(UP, buff=0.8)
+        self.play(Write(cabecera), run_time=0.9)
+
+        idea = subtitulo(
+            "Un entero es un conjunto de posiciones: el bit k dice si k está.", tam=25
+        )
+        idea.next_to(cabecera, DOWN, buff=0.4)
+        self.play(FadeIn(idea, shift=UP * 0.15), run_time=0.7)
+
+        paso = 0.61
+        fichas = VGroup(*[ficha(c, 0.52) for c in CADENA_BITS])
+        for k, f in enumerate(fichas):
+            f.move_to([(k - (len(CADENA_BITS) - 1) / 2) * paso, 1.5, 0])
+        self.play(FadeIn(fichas, shift=DOWN * 0.15, lag_ratio=0.06), run_time=0.8)
+
+        fila = FilaBits(
+            MASCARAS_DEMO[0][2], len(CADENA_BITS), lado=0.42, paso=paso, con_indices=True
+        )
+        fila.move_to([0, 0.75, 0])
+        rotulo = Text("dif[L] =", font=FUENTE_MONO, color=TINTA, font_size=22)
+        rotulo.next_to(fila.celdas, LEFT, buff=0.35)
+        self.play(FadeIn(fila, shift=UP * 0.15), FadeIn(rotulo), run_time=0.8)
+
+        pie = subtitulo("prendidos exactamente los que no son 'A', el primer carácter.", tam=24)
+        pie.move_to([0, -0.35, 0])
+        self.play(FadeIn(pie, shift=UP * 0.15), run_time=0.7)
+        self.wait(0.7)
+
+        legenda = self._tabla_costo(
+            [
+                ("a & b", "intersección"),
+                ("a | b", "unión"),
+                ("a << k", "correr k lugares"),
+            ],
+            tam=24,
+            buff=0.24,
+        )
+        legenda.move_to([-0.7, -1.5, 0])
+        self.play(FadeIn(legenda, shift=UP * 0.15, lag_ratio=0.15), run_time=0.9)
+
+        remate = subtitulo(
+            "Cada operación toca todos los bits de una vez, como el bitset<N> de C++.",
+            tam=24,
+        )
+        remate.next_to(legenda, DOWN, buff=0.5).set_x(0)
+        self.play(FadeIn(remate, shift=UP * 0.15), run_time=0.7)
+        self.wait(1.0)
+        desvanecer_todo(self, tiempo=0.6)
+
+    def bitset_cuatro_mascaras(self) -> None:
+        n = len(CADENA_BITS)
+        cabecera = subtitulo(
+            f"Rango [{BITSET_L}, {BITSET_R}) con i = {BITSET_I}: "
+            "¿qué j sirve de tercer socio?",
+            tam=27,
+        ).to_edge(UP, buff=0.75)
+        self.play(Write(cabecera), run_time=0.9)
+
+        paso, lado = 0.46, 0.38
+        x_bits, x_rot, x_sig = 0.55, -1.85, 2.95
+        filas: list[FilaBits] = []
+        rotulos = VGroup()
+        significados = VGroup()
+        for idx, (nombre, sentido, bits) in enumerate(MASCARAS_DEMO):
+            y = 1.95 - 0.62 * idx
+            fila = FilaBits(bits, n, lado=lado, paso=paso).move_to([x_bits, y, 0])
+            rot = Text(nombre, font=FUENTE_MONO, color=TINTA, font_size=21)
+            rot.move_to([x_rot, y, 0], aligned_edge=RIGHT)
+            sig = Text(sentido, font=FUENTE_TEXTO, color=TENUE, font_size=18)
+            sig.move_to([x_sig, y, 0], aligned_edge=LEFT)
+            filas.append(fila)
+            rotulos.add(rot)
+            significados.add(sig)
+            self.play(FadeIn(fila, shift=RIGHT * 0.2), FadeIn(rot), FadeIn(sig), run_time=0.35)
+
+        regla = Line([x_bits - 2.4, -0.75, 0], [x_bits + 2.4, -0.75, 0])
+        regla.set_stroke(TENUE, width=2)
+        resultado = FilaBits(
+            range(n), n, lado=lado, paso=paso, color=DESTACADO, con_indices=True
+        )
+        resultado.move_to([x_bits, -1.2, 0])
+        rot_res = Text("js", font=FUENTE_MONO, color=DESTACADO, font_size=21)
+        rot_res.move_to([x_rot, -1.2, 0], aligned_edge=RIGHT)
+        cuantos = Text("9 posibles", font=FUENTE_TEXTO, color=DESTACADO, font_size=18)
+        cuantos.move_to([x_sig, -1.2, 0], aligned_edge=LEFT)
+        self.play(Create(regla), run_time=0.35)
+        self.play(FadeIn(resultado), FadeIn(rot_res), FadeIn(cuantos), run_time=0.55)
+
+        # Primero de a una, para que se vea que cada mascara tacha candidatos.
+        etapas = etapas_interseccion(n)
+        foco = None
+        for fila, quedan in zip(filas, etapas):
+            nuevo_foco = SurroundingRectangle(
+                fila.celdas, color=ACENTO_2, buff=0.08, stroke_width=2.5
+            )
+            nuevo_foco.round_corners(0.08)
+            if foco is None:
+                self.play(Create(nuevo_foco), run_time=0.25)
+            else:
+                self.play(ReplacementTransform(foco, nuevo_foco), run_time=0.25)
+            foco = nuevo_foco
+            texto = f"{len(quedan)} posibles" if len(quedan) != 1 else f"queda j = {quedan[0]}"
+            nuevo_cuantos = Text(
+                texto,
+                font=FUENTE_TEXTO,
+                color=DESTACADO if len(quedan) != 1 else POSITIVO,
+                font_size=18,
+            )
+            nuevo_cuantos.move_to([x_sig, -1.2, 0], aligned_edge=LEFT)
+            self.play(
+                *resultado.animar_a(quedan),
+                ReplacementTransform(cuantos, nuevo_cuantos),
+                run_time=0.38,
+            )
+            cuantos = nuevo_cuantos
+        self.play(FadeOut(foco), run_time=0.3)
+        self.wait(0.4)
+
+        # Y el remate: no son cuatro pasos, es una sola linea.
+        linea = Text(
+            "js = dif[L] & dif[i] & dp[i+1] & dpT[R]",
+            font=FUENTE_MONO,
+            color=DESTACADO,
+            font_size=24,
+        )
+        linea.move_to([0, -2.55, 0])
+        marco = SurroundingRectangle(linea, color=DESTACADO, buff=0.22, stroke_width=2.5)
+        marco.round_corners(0.12)
+        self.play(FadeIn(linea, shift=UP * 0.15), Create(marco), run_time=0.8)
+        una = subtitulo("una sola operación", tam=23).set_color(POSITIVO)
+        una.next_to(marco, DOWN, buff=0.25)
+        self.play(FadeIn(una), Flash(resultado, color=POSITIVO, line_length=0.25), run_time=0.7)
+        self.wait(1.2)
+        desvanecer_todo(self, tiempo=0.6)
+
+        # Los dos detalles del codigo que salen de tener el DP como mascaras.
+        cierre = VGroup(
+            subtitulo("dp[L] guarda la fila (los R válidos) y dpT[R] la traspuesta", tam=26),
+            subtitulo("(los L-1 válidos): hay que leer el DP por fila y por columna.", tam=26),
+        ).arrange(DOWN, buff=0.2)
+        cierre.move_to([0, 1.1, 0])
+        truco = Text("dpT[R] |= (1 << L) >> 1", font=FUENTE_MONO, color=DESTACADO, font_size=27)
+        truco.move_to([0, -0.5, 0])
+        nota = subtitulo("da 0 justo para L = 0: el caso sin L-1, sin ningún if.", tam=25)
+        nota.next_to(truco, DOWN, buff=0.45)
+        self.play(FadeIn(cierre, shift=UP * 0.15), run_time=0.8)
+        self.play(FadeIn(truco, scale=1.15), run_time=0.6)
+        self.play(FadeIn(nota, shift=UP * 0.15), run_time=0.6)
+        self.wait(1.1)
+        desvanecer_todo(self, tiempo=0.6)
 
     # ------------------------------------------------------------------ #
 
@@ -567,7 +935,7 @@ class ProblemaJ(Scene):
         self.terminal.escribir_salida(self, salida, color=POSITIVO if salida == "S" else NEGATIVO)
         tilde = tilde_ok().next_to(self.terminal.texto_out, RIGHT, buff=0.5)
         self.play(FadeIn(tilde, scale=1.5), Flash(tilde, color=POSITIVO), run_time=0.7)
-        self.wait(1.2)
+        self.wait(0.9)
         self.play(FadeOut(rotulo), FadeOut(tilde), run_time=0.4)
 
     def paso_detallado(
@@ -638,5 +1006,5 @@ class ProblemaJ(Scene):
         self.play(FadeIn(cierre[0], shift=UP * 0.2), run_time=0.8)
         self.play(Write(cierre[1]), run_time=1.3)
         self.play(FadeIn(cierre[2]), run_time=0.6)
-        self.wait(1.6)
+        self.wait(1.2)
         self.play(FadeOut(cierre), run_time=0.8)
