@@ -222,6 +222,67 @@ un video puede estar impecable de layout y saltearse el paso que hace que el
 algoritmo sea correcto. Eso solo lo encuentra alguien que mire el video
 entero preguntandose "y por que?".
 
+### La segunda ronda de revision (C, L, M)
+
+Otra pasada mirando los videos terminados. Esta vez los tres hallazgos fueron
+de naturaleza distinta entre si, y ninguno lo habia encontrado la revision por
+frames de los agentes que los hicieron.
+
+* **C - problemas visuales, y la equis tardo cinco intentos.** El defecto era
+  el tachado del puntaje en la reduccion a dos jugadas, y cada candidato creaba
+  una falla nueva: al costado no entra (la carta mide 2.2 de ancho y ahi esta
+  la flecha de turno); centrada y grande, la equis se subia a la linea
+  `avanza a N` de arriba; centrada y chica caia sobre el `=` en vez del numero;
+  centrada en el ultimo glifo tapaba el digito **entero**, o sea borraba
+  justo el dato que el espectador tiene que comparar; y una linea gruesa con el
+  texto atenuado dejaba el numero ilegible. Quedo un **tachado fino
+  (`width=2`) sobre el puntaje a opacidad plena**: el que se apaga es el marco
+  de la carta. Regla general que ya nos morfio tiempo dos veces:
+  **atenuar un texto y dibujarle algo encima lo vuelve ilegible; si tachas un
+  numero, dejalo legible.** De paso, los dos arcos "podia ir derecho" salian
+  antes de su epigrafe, asi que pasaban mas de un segundo en pantalla bajo la
+  frase del paso anterior: primero el texto, despues el dibujo.
+* **L - "explicar que hace" no es "mostrar el codigo".** Faltaba la funcion
+  `elegir`, y mi primer brief pidio explicar *que hace* (para no renumerar los
+  indices `L_*` del panel grande). Salio un beat visual correcto y el reclamo
+  siguio igual: lo que faltaba era **el codigo definido e implementado**. Se
+  arreglo con un `PanelCodigo` aparte con el cuerpo real de `_elegir`.
+  Y ahi aparecio el segundo problema: con `ancho=4.5` y la linea
+  `return posiciones[j] if j < len(posiciones) else None` (58 caracteres), el
+  `scale_to_fit_width` achicaba la fuente hasta hacerla ilegible. Se subio a
+  `ancho=6.0` y se renombro el parametro a `pos` -- 46 caracteres, ~1.7x mas
+  grande. **El agente habia reportado 20 frames revisados y no lo marco**: la
+  revision por frames encuentra lo que uno fue a buscar, no lo que no sabia
+  que podia fallar.
+* **M - cada nodo del segment tree guarda cuatro cosas, no una.** El video
+  mostraba un valor agregado por nodo. Pero en `ArbolDeBarriles` cada posicion
+  lleva `cap[i]` (capacidad total del subarbol, fija), `suma[i]` (vino
+  presente), `lz_llenar[i]` (litros pendientes) y `lz_borrar[i]` (el flag
+  "vaciate primero"). Y las tres reglas que las ligan son el problema entero:
+  `_total(i)` **descarta** el `suma` viejo cuando `lz_borrar` esta prendido;
+  `_aplicar` **compone** (llenar se suma, borrar reemplaza); y `_bajar`
+  reparte los litros **primero al hijo derecho** hasta su `libre_der`, que a
+  su vez se calcula distinto segun si baja un borrar o no. Con un solo numero
+  por nodo eso no se puede contar. Rediseniar el nodo cambia su geometria de
+  raiz, asi que corte el agente que ya estaba corriendo con la version de un
+  campo en vez de parchearle encima -- pero le conserve las clases
+  (`ArbolChico`, `ArbolSegmentos`, `bajar_lazy`) y las aserciones contra el
+  arbol real, que estaban bien.
+
+Dos cosas de proceso:
+
+* **La receta de los `partial_movie_files` corruptos.** El render final de
+  1080p60 se murio en la N y el reintento fallo con
+  `FileNotFoundError: ... partial_movie_file_list.txt`. El render matado deja
+  el directorio a medio escribir; hay que borrarlo a mano
+  (`rm -rf media/videos/animacion/1080p60/partial_movie_files/Problema<L>`) y
+  volver a renderizar. Ahora esta en el brief de todos los agentes.
+* **`SendMessage` no siempre existe.** No se pudo retomar el agente de L ya
+  terminado para pedirle el codigo real; hubo que lanzar uno nuevo con el brief
+  corregido. O sea: **el brief es la unica oportunidad**, y un brief con una
+  restriccion equivocada ("no toques el panel") produce trabajo correcto que
+  no sirve.
+
 ### Lo que aparecio al hacer los otros nueve
 
 * **Dos variantes mas del clasico "`.move_to()` deja los hijos atras"**:
