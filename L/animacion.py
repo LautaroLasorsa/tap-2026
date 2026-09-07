@@ -100,6 +100,25 @@ L_PACKS = 15
 L_MAX = 16
 L_IMPRIMIR = 17
 
+# Codigo real de elegir (_elegir en L/solucion.py), sin el guion bajo -para
+# que coincida con el nombre que usa CODIGO- y sin anotaciones de tipo. Panel
+# aparte y chico: si se metiera aca adentro correria todos los indices L_*.
+# Mismo cuerpo que `_elegir` en solucion.py; el parametro se llama `pos` y no
+# `posiciones` solo para que la linea del ternario entre: con 58 caracteres el
+# `scale_to_fit_width` del panel achicaba la fuente hasta hacerla ilegible.
+CODIGO_ELEGIR = """def elegir(pos, i, adelante):
+    if adelante:
+        j = bisect_left(pos, i)
+        return pos[j] if j < len(pos) else None
+    j = bisect_right(pos, i) - 1
+    return pos[j] if j >= 0 else None"""
+
+EL_IF_ADELANTE = 1
+EL_BISECT_LEFT = 2
+EL_RETURN_ADELANTE = 3
+EL_BISECT_RIGHT = 4
+EL_RETURN_ATRAS = 5
+
 # (archivo, n, m, pack, salida esperada, se anima paso a paso)
 CASOS = [
     ("L1.in", 6, 10, [2, 8, 4, 7, 5, 4], "5 2", True),
@@ -393,6 +412,7 @@ class ProblemaL(Scene):
         self.presentar()
         self.mostrar_enunciado()
         self.explicar_idea()
+        self.explicar_elegir()
         self.armar_tablero()
         for archivo, n, m, a, esperado, detalle in CASOS:
             self.correr_caso(archivo, n, m, a, esperado, detalle)
@@ -614,6 +634,172 @@ class ProblemaL(Scene):
         self.play(Write(moraleja[2]), run_time=1.2)
         self.wait(1.1)
         self.play(FadeOut(moraleja), run_time=0.6)
+
+    # ------------------------------------------------------------------ #
+
+    def explicar_elegir(self) -> None:
+        """Aparte, antes del panel de codigo: que hace elegir(en[x], i, adelante).
+
+        El panel llama a esta funcion pero nunca la define, y es justo donde
+        vive la busqueda binaria (de ahi sale el log N de la complejidad), asi
+        que conviene dejarla clara mientras todavia no hay codigo en pantalla.
+        """
+        muestra = [2, 8, 4, 7, 5, 4]  # el mismo pack de explicar_idea
+
+        cabeza = subtitulo(
+            "Antes de ver el codigo: que hace elegir(en[x], i, adelante)?",
+            tam=27,
+        ).to_edge(UP, buff=0.5)
+        self.play(Write(cabeza), run_time=1.0)
+
+        pack = Pack(muestra, celda=0.62).move_to([0.0, 1.2, 0])
+        self.play(
+            Create(pack.casillas),
+            FadeIn(pack.textos, lag_ratio=0.05),
+            FadeIn(pack.indices, lag_ratio=0.05),
+            run_time=0.9,
+        )
+
+        def marcar_i(k: int, color) -> Text:
+            self.play(pack.indices[k].animate.set_color(color), run_time=0.25)
+            etiqueta = Text("i", font=FUENTE_MONO, color=color, font_size=18)
+            etiqueta.next_to(pack.indices[k], DOWN, buff=0.1)
+            self.play(FadeIn(etiqueta, shift=UP * 0.08), run_time=0.25)
+            return etiqueta
+
+        def desmarcar_i(k: int, etiqueta: Text) -> None:
+            self.play(
+                FadeOut(etiqueta),
+                pack.indices[k].animate.set_color(TENUE),
+                run_time=0.25,
+            )
+
+        # --- 1) en[x] es la lista ordenada de posiciones de esa figurita. ---
+        linea = subtitulo(
+            "en[4]: las posiciones donde aparece la figurita 4 en el pack",
+            tam=25,
+        ).move_to([0.0, 2.45, 0])
+        self.play(FadeIn(linea, shift=UP * 0.15), run_time=0.6)
+        otras = [k for k, v in enumerate(muestra) if v != 4]
+        self.play(
+            *pack.apagados(otras),
+            pack.casillas[2].animate.set_stroke(ACENTO_2, width=4),
+            pack.casillas[5].animate.set_stroke(ACENTO_2, width=4),
+            run_time=0.6,
+        )
+        formula = Text(
+            "en[4] = [2, 5], ya ordenadas: se leen en el orden del pack",
+            font=FUENTE_MONO,
+            color=TENUE,
+            font_size=22,
+        ).move_to([0.0, -0.7, 0])
+        self.play(FadeIn(formula, shift=UP * 0.1), run_time=0.6)
+        self.wait(2.0)  # ya se ve en las celdas: no hace falta el piso de lectura
+        self.play(FadeOut(formula), run_time=0.4)
+
+        # --- el codigo real de elegir aparece ahora, al lado del pack, y lo
+        # acompana en los tres casos que siguen: cada linea se resalta a la
+        # par de lo que ya se muestra dibujado, no queda como lamina muerta.
+        panel = PanelCodigo(CODIGO_ELEGIR, ancho=6.0, tam_fuente=18)
+        panel.to_edge(RIGHT, buff=0.6).shift(UP * 0.9)
+        self.play(
+            pack.animate.shift(LEFT * 2.6),
+            FadeIn(panel.codigo, shift=RIGHT * 0.3),
+            run_time=0.6,
+        )
+
+        # --- 2) hacia adelante: la primera posicion >= i. ---
+        self.play(FadeOut(linea), run_time=0.3)
+        linea = subtitulo(
+            "hacia adelante, elegir busca la primera posicion >= i",
+            tam=25,
+        ).move_to([0.0, 2.45, 0])
+        self.play(FadeIn(linea, shift=UP * 0.15), run_time=0.6)
+        panel.ir_a(self, EL_IF_ADELANTE, tiempo=0.3)
+        etiqueta_i = marcar_i(1, DESTACADO)
+        panel.ir_a(self, EL_BISECT_LEFT, tiempo=0.3)
+        self.play(pack.casillas[2].animate.set_stroke(POSITIVO, width=5), run_time=0.4)
+        panel.ir_a(self, EL_RETURN_ADELANTE, tiempo=0.3)
+        tilde = tilde_ok().scale(0.8).next_to(pack.casillas[2], UP, buff=0.15)
+        self.play(Create(tilde), run_time=0.4)
+        resultado = Text(
+            "elegir(en[4], i=1, adelante) = 2",
+            font=FUENTE_MONO,
+            color=POSITIVO,
+            font_size=22,
+        ).move_to([0.0, -0.7, 0])
+        self.play(FadeIn(resultado, shift=UP * 0.1), run_time=0.5)
+        self.wait(tiempo_de_lectura(resultado.text))
+        self.play(FadeOut(resultado), FadeOut(tilde), run_time=0.4)
+        desmarcar_i(1, etiqueta_i)
+        self.play(pack.casillas[2].animate.set_stroke(ACENTO_2, width=4), run_time=0.3)
+
+        # --- 3) dado vuelta: la ultima posicion <= i (mismo en[4]). ---
+        self.play(FadeOut(linea), run_time=0.3)
+        linea = subtitulo(
+            "dado vuelta, elegir busca la ultima posicion <= i",
+            tam=25,
+        ).move_to([0.0, 2.45, 0])
+        self.play(FadeIn(linea, shift=UP * 0.15), run_time=0.6)
+        panel.ir_a(self, EL_BISECT_RIGHT, tiempo=0.3)
+        etiqueta_i = marcar_i(5, ACENTO)
+        self.play(pack.casillas[5].animate.set_stroke(POSITIVO, width=5), run_time=0.4)
+        panel.ir_a(self, EL_RETURN_ATRAS, tiempo=0.3)
+        tilde = tilde_ok().scale(0.8).next_to(pack.casillas[5], UP, buff=0.15)
+        self.play(Create(tilde), run_time=0.4)
+        resultado = Text(
+            "elegir(en[4], i=5, atras) = 5",
+            font=FUENTE_MONO,
+            color=POSITIVO,
+            font_size=22,
+        ).move_to([0.0, -0.7, 0])
+        self.play(FadeIn(resultado, shift=UP * 0.1), run_time=0.5)
+        self.wait(tiempo_de_lectura(resultado.text))
+        self.play(FadeOut(resultado), FadeOut(tilde), run_time=0.4)
+        desmarcar_i(5, etiqueta_i)
+        pack.reiniciar(self, tiempo=0.3)
+
+        # --- 4) si no queda ninguna, elegir devuelve None y el pack se corta. ---
+        self.play(FadeOut(linea), run_time=0.3)
+        linea = subtitulo(
+            "si no queda ninguna, elegir devuelve None: el pack se corta ahi",
+            tam=25,
+        ).move_to([0.0, 2.45, 0])
+        self.play(FadeIn(linea, shift=UP * 0.15), run_time=0.6)
+        panel.ir_a(self, EL_IF_ADELANTE, tiempo=0.3)
+        otras7 = [k for k, v in enumerate(muestra) if v != 7]
+        self.play(
+            *pack.apagados(otras7),
+            pack.casillas[3].animate.set_stroke(ACENTO_2, width=4),
+            run_time=0.5,
+        )
+        panel.ir_a(self, EL_BISECT_LEFT, tiempo=0.3)
+        etiqueta_i = marcar_i(5, DESTACADO)
+        equis = cruz(NEGATIVO, tam=0.16, grosor=5).move_to(
+            pack.casillas[3].get_center() + UP * 0.5
+        )
+        # misma linea de retorno que en el caso "adelante" de arriba: aca
+        # j == len(posiciones), asi que toma la rama que devuelve None.
+        panel.ir_a(self, EL_RETURN_ADELANTE, tiempo=0.3)
+        self.play(Create(equis), run_time=0.4)
+        resultado = Text(
+            "elegir(en[7], i=5, adelante) = None",
+            font=FUENTE_MONO,
+            color=NEGATIVO,
+            font_size=22,
+        ).move_to([0.0, -0.7, 0])
+        self.play(FadeIn(resultado, shift=UP * 0.1), run_time=0.5)
+        self.wait(tiempo_de_lectura(resultado.text))
+
+        desvanecer_todo(self)
+
+        cierre = subtitulo(
+            "esa busqueda binaria sobre una lista ordenada es el log N de la complejidad",
+            tam=27,
+        )
+        self.play(FadeIn(cierre, shift=UP * 0.2), run_time=0.8)
+        self.wait(2.5)  # el codigo ya quedo mostrado linea por linea arriba
+        self.play(FadeOut(cierre), run_time=0.6)
 
     # ------------------------------------------------------------------ #
 
