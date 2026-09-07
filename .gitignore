@@ -12,3 +12,35 @@ manim.cfg
 .venv/
 __pycache__/
 *.py[cod]
+
+# --- Artefactos del contest ------------------------------------------------
+# Binarios compilados y los `.print` (copia del fuente + la salida de cada
+# `.in`, que el script de la compu del contest generaba al imprimir). Ambos se
+# regeneran, y quedaron desactualizados: `A.print`, por ejemplo, todavia tiene
+# un `DBG(se)` que ya no esta en `A.cpp`.
+*.exe
+*.print
+*.out
+*.o
+*.obj
+
+# --- Problemas que no resolvimos -------------------------------------------
+# Quedaron los intentos en la maquina del contest; no son parte del repo.
+D.cpp
+D.py
+D*.in
+D.print
+H.cpp
+notas.md          # la nota de "el brute force del D falla"
+
+# --- Capturas ---------------------------------------------------------------
+# `mis_envios.png` (mi lista de envios) si se versiona; el scoreboard entero no.
+scoreboard_*.jpg
+scoreboard_*.png
+
+# --- Secretos y cache de herramientas --------------------------------------
+.env
+.env.*
+!.env.example
+.ruff_cache/
+scratch_trace.py  # instrumentacion suelta del segment tree del M
