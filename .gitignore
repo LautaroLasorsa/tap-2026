@@ -1,0 +1,14 @@
+# --- Animaciones (Manim) ---------------------------------------------------
+# Todo lo que produce Manim se regenera con `python renderizar_animaciones.py`,
+# asi que no se versiona: videos finales, frames, SVGs de texto, cortes
+# parciales y el cache.
+media/
+media_*/
+partial_movie_files/
+manim.cfg
+*.manim.log
+
+# Entorno e intermedios de Python (uv crea .venv en la raiz)
+.venv/
+__pycache__/
+*.py[cod]
