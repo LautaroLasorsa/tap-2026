@@ -6,57 +6,79 @@ contest, junto con la traduccion a Python de la solucion original en C++.
 Problemas resueltos (los que tienen carpeta en el repo):
 **A, B, C, F, I, J, K, L, M, N**.
 
-| Problema | Nombre | Solucion Python | Animacion | Estado |
-|---|---|---|---|---|
-| A | A la mitad | `A/solucion.py` | `A/animacion.py` (`ProblemaA`) | listo |
-| B | Bitacora rosarina | - | - | pendiente |
-| C | - | - | - | pendiente |
-| F | - | - | - | pendiente |
-| I | - | - | - | pendiente |
-| J | - | - | - | pendiente |
-| K | - | - | - | pendiente |
-| L | - | - | - | pendiente |
-| M | - | - | - | pendiente |
-| N | - | - | - | pendiente |
+Cada problema tiene todo junto en su propia carpeta:
 
-## Como correr
-
-Todo se maneja con `uv` desde esta carpeta (`animaciones/`).
-
-Instalar dependencias (crea `.venv` con Python 3.12):
-
-```bash
-uv sync
+```
+A/A.cpp          la solucion del contest, tal cual se envio
+A/A1.in ...      los casos de ejemplo
+A/solucion.py    la misma solucion traducida a Python
+A/animacion.py   la animacion que la explica (escena ProblemaA)
 ```
 
-Correr la traduccion Python contra un caso de ejemplo:
+Lo compartido vive en la raiz: `comun/estilo.py` (el lenguaje visual),
+`pyproject.toml` + `uv.lock` (un solo entorno para las diez) y
+`renderizar_animaciones.py` (el script que las genera todas).
+
+| Problema | Nombre |
+|---|---|
+| A | A la mitad |
+| B | Bitacora rosarina |
+| C | Confrontacion numerica |
+| F | Flujo de mensajes |
+| I | Incertidumbre en el torneo |
+| J | Jugando TAPum |
+| K | Kilogramos excedidos |
+| L | Llenando el album |
+| M | Mendocinos maniobrando malbec |
+| N | Numero de palabras |
+
+## Como generar los videos
+
+Los videos **no se versionan**: se regeneran con el script de la raiz. Solo
+hace falta tener `uv` en el PATH (arma el entorno solo) y `ffmpeg`.
 
 ```bash
-uv run python A/solucion.py < ../A/A1.in
+python renderizar_animaciones.py
 ```
 
-Renderizar la animacion (borrador rapido, 480p15):
+Eso verifica las diez traducciones contra el C++ y renderiza las diez
+animaciones en 1080p60, que quedan en `media/videos/animacion/1080p60/`.
+
+Otras formas de llamarlo:
+
+```bash
+python renderizar_animaciones.py -b
+python renderizar_animaciones.py A B N
+python renderizar_animaciones.py --verificar
+```
+
+(borrador rapido en 480p15; solo esos problemas; solo chequear las
+traducciones sin renderizar.)
+
+La verificacion **compila `<L>/<L>.cpp` de cero** y compara su salida con la de
+`<L>/solucion.py` en cada `.in`, token a token. No usa los `.exe` que quedaron
+del contest: estan desactualizados (`A.exe`, por ejemplo, todavia imprime una
+linea de `DBG` que ya no esta en el fuente).
+
+A mano, sin el script:
+
+```bash
+uv run python A/solucion.py < A/A1.in
+```
 
 ```bash
 uv run manim render -ql --disable_caching A/animacion.py ProblemaA
 ```
-
-Renderizar la version final (1080p60):
-
-```bash
-uv run manim render -qh --disable_caching A/animacion.py ProblemaA
-```
-
-El video queda en `media/videos/animacion/1080p60/ProblemaA.mp4`
-(`media/` esta en `.gitignore`: los videos se regeneran, no se versionan).
 
 ## Requisitos del sistema
 
 * Python 3.12 (lo instala `uv` solo; esta fijado en `.python-version`).
   Con Python 3.14 falla: `glcontext` no publica wheels y quiere Visual Studio.
 * `ffmpeg` en el PATH (para armar el mp4).
-* LaTeX solo hace falta si una escena usa `MathTex`/`Tex`; las escenas actuales
-  usan `Text`, asi que no es obligatorio.
+* `g++` en el PATH, solo para la verificacion contra el C++. Sin el, el script
+  igual corre las traducciones y avisa que no pudo comparar.
+* LaTeX **no** hace falta: las escenas usan `Text`/`Paragraph`, nunca
+  `MathTex`.
 
 ## El lenguaje visual (que hace que todas se parezcan)
 
@@ -103,14 +125,24 @@ traduccion a Python se rompe, el render falla en vez de mentir.
 
 ## Bitacora (decisiones y tropiezos)
 
-* **Rama**: `animaciones`. No toca nada del codigo del contest; todo vive en
-  `animaciones/`.
+* **Rama**: `animaciones`. No toca el codigo del contest: los `.cpp` y los
+  `.in` quedan como estaban, y al lado aparecen `solucion.py` y `animacion.py`.
+* **Una carpeta por problema, un entorno para todos**: primero todo vivia en
+  una carpeta `animaciones/` aparte, justamente para compartir el `.venv`.
+  Terminamos moviendo cada animacion junto a su problema y dejando el proyecto
+  `uv` en la raiz, que da las dos cosas: el archivo al lado del `.cpp` que
+  explica, y un solo entorno.
 * **Python 3.12, no 3.14**: `uv add manim` con 3.14 intento compilar
   `glcontext` desde el sdist y murio con "Unable to find a compatible Visual
   Studio installation". Fijar 3.12 (`uv python pin 3.12`) resuelve: hay wheels.
 * **Estilo compartido antes que la primera animacion**: `comun/estilo.py` se
   escribio pensando en las 10, no solo en A. Si algo del estilo no gusta, se
   cambia una vez y se re-renderiza todo.
+* **Un sub-agente por problema**: A se hizo a mano, iterando con el usuario
+  hasta encontrar el formato; los otros nueve los escribio un agente cada uno,
+  en paralelo, con A y `comun/estilo.py` como plantilla y la obligacion de
+  verificar la traduccion contra el C++ y de revisar frames del render antes de
+  darse por terminados.
 * **Bugs de layout encontrados mirando frames** (render `-ql`, `ffmpeg -ss` y
   mirar el PNG - mucho mas rapido que mirar el video entero):
   * la `Terminal` posicionaba sus rotulos contra el marco pero no los metia en
@@ -121,14 +153,16 @@ traduccion a Python se rompe, el render falla en vez de mentir.
   * la salida del caso anterior quedaba en la terminal al empezar el siguiente;
     se agrego `terminal.limpiar()` al inicio de cada caso.
   * el tilde de "caso correcto" se dibuja con dos `Line` en vez de usar el
-    glifo `✓`, para no depender de que la fuente lo tenga.
+    glifo de check, para no depender de que la fuente lo tenga.
 * **El enunciado completo va antes de la explicacion** (pedido explicito): dos
   paginas de texto plano. Para no convertir el video en una diapositiva de 45
   segundos, el tiempo en pantalla va a ritmo de lectura rapida (~360 palabras
   por minuto) y se avisa al pie que se puede pausar.
-* **Ojo con los ejemplos**: el cuaderno trae como ejemplo 2 la entrada `3 1 2`,
-  pero `A/A2.in` del repo tiene `3 2 1` (las dos dan `+`). La pagina del
-  enunciado muestra los ejemplos oficiales; la traza ejecuta los `.in` del
+* **Ojo con los ejemplos**: el cuaderno trae como ejemplo 2 de A la entrada
+  `3 1 2`, pero `A/A2.in` del repo tiene `3 2 1` (las dos dan `+`). La pagina
+  del enunciado muestra los ejemplos oficiales; la traza ejecuta los `.in` del
   repo, y por eso cada caso se rotula con el nombre del archivo.
+* **Los `.exe` del contest no sirven como referencia**: `A.exe` imprime un
+  `DBG(se)` que ya no existe en `A.cpp`. El script compila los `.cpp` de nuevo.
 * **`--disable_caching`**: mientras se itera, el cache de Manim confunde mas de
   lo que ahorra.
