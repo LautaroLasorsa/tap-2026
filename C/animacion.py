@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from manim import (  # noqa: E402
     DOWN,
     LEFT,
+    Line,
     ORIGIN,
     RIGHT,
     UP,
@@ -49,7 +50,6 @@ from comun.estilo import (  # noqa: E402
     TablaEjemplos,
     Terminal,
     configurar,
-    cruz,
     desvanecer_todo,
     portada,
     subtitulo,
@@ -224,11 +224,19 @@ class SecuenciaJugadas(VGroup):
         apagar = []
         for k in indices:
             carta = self.cartas[k]
-            equis = cruz(color=NEGATIVO, tam=0.17, grosor=5)
-            equis.next_to(carta.puntaje, RIGHT, buff=0.19)
+            # Un tachado en lugar de una equis: al costado de la carta no entra
+            # (mide 2.2 de ancho) y tocaba la flecha de turno, y encima del
+            # numero lo tapaba entero. La linea deja el puntaje legible, que es
+            # justamente lo que queremos comparar entre jugadas.
+            equis = Line(
+                carta.puntaje.get_left() + LEFT * 0.07,
+                carta.puntaje.get_right() + RIGHT * 0.07,
+            ).set_stroke(NEGATIVO, width=2)
             nuevas.add(equis)
             apagar.append(carta.marco.animate.set_stroke(TENUE, opacity=0.45))
-            apagar.append(carta.puntaje.animate.set_color(TENUE))
+            # El puntaje queda a opacidad plena: el que apaga la carta es el
+            # marco, y el numero tachado es lo unico que el espectador tiene
+            # que poder seguir leyendo para comparar jugadas.
             apagar.append(carta.nombre.animate.set_opacity(0.45))
         self.cruces.add(*nuevas)
         escena.play(FadeIn(nuevas, scale=1.4), *apagar, run_time=tiempo)
@@ -254,7 +262,9 @@ class SecuenciaJugadas(VGroup):
         """Arco que muestra que esa ultima jugada se podia hacer de una."""
         borde_a = self.cartas[desde].get_bottom() if abajo else self.cartas[desde].get_top()
         borde_b = self.cartas[hasta].get_bottom() if abajo else self.cartas[hasta].get_top()
-        salto = DOWN * 0.06 if abajo else UP * 0.06
+        # Separado del marco: pegado al borde, la punta de la flecha caia
+        # adentro de la carta de destino.
+        salto = DOWN * 0.2 if abajo else UP * 0.2
         arco = CurvedArrow(
             borde_a + salto,
             borde_b + salto,
@@ -496,7 +506,8 @@ class ProblemaC(Scene):
         self.play(Transform(arriba, nuevo_arriba), run_time=0.8)
         self.wait(1.1)
 
-        arco_a = secuencia.flecha_directa(self, 0, 2, ACENTO, tiempo=0.9)
+        # El epigrafe primero y el arco despues: al revez, el arco pasaba mas
+        # de un segundo en pantalla bajo la frase del paso anterior.
         nuevo_arriba = subtitulo(
             "La jugada de Agustin en 2 no dejo huella: podia ir derecho al 5.", tam=26
         ).move_to(arriba)
@@ -504,9 +515,9 @@ class ProblemaC(Scene):
             "Ya parado en 5, lo unico que importa es lo que viene despues del 5.", tam=23
         ).move_to(abajo)
         self.play(Transform(arriba, nuevo_arriba), Transform(abajo, nuevo_abajo), run_time=0.9)
+        arco_a = secuencia.flecha_directa(self, 0, 2, ACENTO, tiempo=0.9)
         self.wait(1.4)
 
-        arco_b = secuencia.flecha_directa(self, 1, 3, ACENTO_2, abajo=True, tiempo=0.9)
         nuevo_arriba = subtitulo(
             "Lo mismo para Brian: su jugada en 3 la pisa la de Agustin en 5.", tam=26
         ).move_to(arriba)
@@ -514,6 +525,7 @@ class ProblemaC(Scene):
             "La que le cuenta es la ultima, y esa la hace despues de la de Agustin.", tam=23
         ).move_to(abajo)
         self.play(Transform(arriba, nuevo_arriba), Transform(abajo, nuevo_abajo), run_time=0.9)
+        arco_b = secuencia.flecha_directa(self, 1, 3, ACENTO_2, abajo=True, tiempo=0.9)
         self.wait(1.5)
 
         sobran = VGroup(secuencia.cartas[0], secuencia.cartas[1], secuencia.flechas)
