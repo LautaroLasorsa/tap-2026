@@ -20,7 +20,6 @@ from manim import (  # noqa: E402
     FadeIn,
     FadeOut,
     Flash,
-    Line,
     Rectangle,
     Scene,
     Text,
@@ -44,10 +43,12 @@ from comun.estilo import (  # noqa: E402
     TablaEjemplos,
     Terminal,
     configurar,
+    cruz,
     desvanecer_todo,
     portada,
     subtitulo,
     tiempo_de_lectura,
+    tilde_ok,
     titulo,
 )
 
@@ -149,20 +150,6 @@ EJEMPLOS_ENUNCIADO = [
     ("TAGASAP", "TAP"),
     ("ENTREGASEGASEMOS", "ENTREGASEMOS"),
 ]
-
-
-def tilde_ok() -> VGroup:
-    """Un tilde dibujado a mano (no dependemos de que la fuente tenga el glifo)."""
-    trazo_corto = Line([-0.18, 0.02, 0], [-0.05, -0.15, 0])
-    trazo_largo = Line([-0.05, -0.15, 0], [0.22, 0.22, 0])
-    return VGroup(trazo_corto, trazo_largo).set_stroke(POSITIVO, width=6)
-
-
-def cruz_no() -> VGroup:
-    """Una cruz dibujada a mano, para marcar una ventana que no encaja."""
-    a = Line([-0.14, -0.14, 0], [0.14, 0.14, 0])
-    b = Line([-0.14, 0.14, 0], [0.14, -0.14, 0])
-    return VGroup(a, b).set_stroke(NEGATIVO, width=5)
 
 
 class Cinta(VGroup):
@@ -415,7 +402,7 @@ class ProblemaB(Scene):
                 self.wait(0.3 if detallado else 0.05)
                 self.play(*cinta.limpiar(i), run_time=0.25)
             elif detallado:
-                equis = cruz_no().move_to(cinta.ventana.get_top() + UP * 0.3)
+                equis = cruz(tam=0.14).move_to(cinta.ventana.get_top() + UP * 0.3)
                 self.play(FadeIn(equis, scale=1.3), run_time=0.18)
                 self.play(FadeOut(equis), run_time=0.12)
 

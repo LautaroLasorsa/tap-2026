@@ -24,7 +24,6 @@ from manim import (  # noqa: E402
     FadeIn,
     FadeOut,
     Flash,
-    Line,
     Scene,
     Square,
     Text,
@@ -50,6 +49,7 @@ from comun.estilo import (  # noqa: E402
     portada,
     subtitulo,
     tiempo_de_lectura,
+    tilde_ok,
     titulo,
 )
 from N.solucion import resolver as resolver_referencia  # noqa: E402
@@ -133,13 +133,6 @@ ENTRADA_SALIDA = [
 ]
 
 EJEMPLOS_ENUNCIADO = [("3 1 2", "4"), ("5 2 3", "54"), ("2 1 26", "0")]
-
-
-def tilde_ok() -> VGroup:
-    """Un tilde dibujado a mano (no dependemos de que la fuente tenga el glifo)."""
-    trazo_corto = Line([-0.18, 0.02, 0], [-0.05, -0.15, 0])
-    trazo_largo = Line([-0.05, -0.15, 0], [0.22, 0.22, 0])
-    return VGroup(trazo_corto, trazo_largo).set_stroke(POSITIVO, width=6)
 
 
 class BarraDePasos(VGroup):

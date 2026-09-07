@@ -110,6 +110,20 @@ def tiempo_de_lectura(texto: str, palabras_por_seg: float = 6.0) -> float:
     return max(4.0, len(texto.split()) / palabras_por_seg)
 
 
+def tilde_ok() -> VGroup:
+    """Un tilde dibujado a mano (no dependemos de que la fuente tenga el glifo)."""
+    trazo_corto = Line([-0.18, 0.02, 0], [-0.05, -0.15, 0])
+    trazo_largo = Line([-0.05, -0.15, 0], [0.22, 0.22, 0])
+    return VGroup(trazo_corto, trazo_largo).set_stroke(POSITIVO, width=6)
+
+
+def cruz(color=NEGATIVO, tam: float = 0.16, grosor: float = 5) -> VGroup:
+    """Una X dibujada a mano, la hermana de `tilde_ok`."""
+    a = Line([-tam, -tam, 0], [tam, tam, 0])
+    b = Line([-tam, tam, 0], [tam, -tam, 0])
+    return VGroup(a, b).set_stroke(color, width=grosor)
+
+
 class PaginaEnunciado(VGroup):
     """Una pagina de texto: el enunciado tal cual, para quien quiera leerlo.
 
@@ -217,11 +231,23 @@ class PanelCodigo(VGroup):
         if self.codigo.width > ancho:
             self.codigo.scale_to_fit_width(ancho)
 
-        primera = self.codigo.code_lines[0]
+        # Alto del resaltador = el paso real entre lineas. No sirve
+        # `primera.height + margen`: la altura de una linea depende de si tiene
+        # descendentes, y un margen fijo no acompania al `scale_to_fit_width`
+        # de arriba, asi que en un panel de 23 lineas el resaltador tapaba dos.
+        # Mediana de los pasos, para que una linea en blanco no lo desvie.
+        lineas = self.codigo.code_lines
+        pasos = sorted(
+            abs(a.get_center()[1] - b.get_center()[1])
+            for a, b in zip(lineas, lineas[1:])
+        )
+        pasos = [p for p in pasos if p > 1e-6]
+        alto = pasos[len(pasos) // 2] * 1.02 if pasos else lineas[0].height * 1.6
+
         self.opacidad_resaltado = 0.20
         self.resaltador = Rectangle(
             width=self.codigo.width * 0.94,
-            height=primera.height + 0.18,
+            height=alto,
             stroke_width=0,
             fill_color=DESTACADO,
             fill_opacity=0,
@@ -277,6 +303,25 @@ class PanelVariables(VGroup):
         filas.arrange(DOWN, aligned_edge=LEFT, buff=0.28)
         self.add(filas)
         self.filas_grupo = filas
+
+    def asignar_muchas(
+        self, escena: Scene, pares: Sequence[tuple[str, object, ManimColor]],
+        tiempo: float = 0.32,
+    ) -> None:
+        """Como `asignar`, pero varias variables en un solo `play`."""
+        anims = []
+        cambios = []
+        for nombre, valor, color in pares:
+            fila = self.filas[nombre]
+            viejo = fila[2]
+            nuevo = Text(str(valor), font=FUENTE_MONO, color=color, font_size=self.tam)
+            nuevo.next_to(fila[1], RIGHT, buff=0.2)
+            anims += [FadeOut(viejo, shift=UP * 0.15), FadeIn(nuevo, shift=UP * 0.15)]
+            cambios.append((fila, viejo, nuevo))
+        escena.play(*anims, run_time=tiempo)
+        for fila, viejo, nuevo in cambios:
+            fila.remove(viejo)
+            fila.add(nuevo)
 
     def valor_mob(self, nombre: str) -> Text:
         return self.filas[nombre][2]

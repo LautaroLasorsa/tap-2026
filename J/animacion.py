@@ -40,17 +40,18 @@ from comun.estilo import (  # noqa: E402
     NEGATIVO,
     POSITIVO,
     TENUE,
-    TINTA,
     PaginaEnunciado,
     PanelCodigo,
     PanelVariables,
     TablaEjemplos,
     Terminal,
     configurar,
+    cruz,
     desvanecer_todo,
     portada,
     subtitulo,
     tiempo_de_lectura,
+    tilde_ok,
     titulo,
 )
 
@@ -145,20 +146,6 @@ ENTRADA_SALIDA = [
 ]
 
 EJEMPLOS_ENUNCIADO = [("AAPTTAPPT", "S"), ("AAAPPPTTT", "N")]
-
-
-def tilde_ok() -> VGroup:
-    """Un tilde dibujado a mano (no dependemos de que la fuente tenga el glifo)."""
-    trazo_corto = Line([-0.18, 0.02, 0], [-0.05, -0.15, 0])
-    trazo_largo = Line([-0.05, -0.15, 0], [0.22, 0.22, 0])
-    return VGroup(trazo_corto, trazo_largo).set_stroke(POSITIVO, width=6)
-
-
-def cruz_no() -> VGroup:
-    """Una cruz dibujada a mano, para las ventanas que no sirven."""
-    a = Line([-0.16, -0.16, 0], [0.16, 0.16, 0])
-    b = Line([-0.16, 0.16, 0], [0.16, -0.16, 0])
-    return VGroup(a, b).set_stroke(NEGATIVO, width=5)
 
 
 def analizar(s: str) -> tuple[dict[tuple[int, int], bool], dict[tuple[int, int], tuple[int, int]]]:
@@ -440,14 +427,14 @@ class ProblemaJ(Scene):
         self.play(FadeIn(cinta.fichas, shift=UP * 0.2, lag_ratio=0.08), run_time=0.9)
 
         marco = cinta.ventana(0)
-        cruz = cruz_no().next_to(marco, DOWN, buff=0.45)
-        self.play(Create(marco), FadeIn(cruz), run_time=0.6)
+        equis = cruz(tam=0.16).next_to(marco, DOWN, buff=0.45)
+        self.play(Create(marco), FadeIn(equis), run_time=0.6)
         for k in range(1, 7):
             destino = cinta.ventana(k)
             self.play(
                 marco.animate.move_to(destino),
-                cruz.animate.move_to(
-                    [destino.get_center()[0], cruz.get_center()[1], 0]
+                equis.animate.move_to(
+                    [destino.get_center()[0], equis.get_center()[1], 0]
                 ),
                 run_time=0.32,
             )

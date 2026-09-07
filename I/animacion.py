@@ -45,10 +45,12 @@ from comun.estilo import (  # noqa: E402
     TablaEjemplos,
     Terminal,
     configurar,
+    cruz,
     desvanecer_todo,
     portada,
     subtitulo,
     tiempo_de_lectura,
+    tilde_ok,
     titulo,
 )
 
@@ -122,20 +124,6 @@ ENTRADA_SALIDA = [
 ]
 
 EJEMPLOS_ENUNCIADO = [("2 1", "S"), ("3 2", "N")]
-
-
-def tilde_ok() -> VGroup:
-    """Un tilde dibujado a mano (no dependemos de que la fuente tenga el glifo)."""
-    trazo_corto = Line([-0.18, 0.02, 0], [-0.05, -0.15, 0])
-    trazo_largo = Line([-0.05, -0.15, 0], [0.22, 0.22, 0])
-    return VGroup(trazo_corto, trazo_largo).set_stroke(POSITIVO, width=6)
-
-
-def cruz_no() -> VGroup:
-    """Una cruz dibujada a mano, para marcar el empate (el 'N')."""
-    a = Line([-0.16, -0.16, 0], [0.16, 0.16, 0])
-    b = Line([-0.16, 0.16, 0], [0.16, -0.16, 0])
-    return VGroup(a, b).set_stroke(NEGATIVO, width=6)
 
 
 class TorresPuntaje(VGroup):
@@ -426,7 +414,7 @@ class ProblemaI(Scene):
         self.terminal.escribir_salida(self, salida, color=color)
 
         assert salida == esperado, f"{archivo}: se esperaba {esperado}, salio {salida}"
-        marca = tilde_ok() if salida == "S" else cruz_no()
+        marca = tilde_ok() if salida == "S" else cruz(tam=0.16, grosor=6)
         marca.next_to(self.terminal.texto_out, RIGHT, buff=0.6)
         self.play(FadeIn(marca, scale=1.5), Flash(marca, color=color), run_time=0.7)
         self.wait(1.0)

@@ -25,7 +25,6 @@ from manim import (  # noqa: E402
     Flash,
     GrowFromCenter,
     LaggedStart,
-    Line,
     ManimColor,
     Rectangle,
     Scene,
@@ -50,10 +49,12 @@ from comun.estilo import (  # noqa: E402
     TablaEjemplos,
     Terminal,
     configurar,
+    cruz,
     desvanecer_todo,
     portada,
     subtitulo,
     tiempo_de_lectura,
+    tilde_ok,
     titulo,
 )
 
@@ -162,20 +163,6 @@ EJEMPLOS_ENUNCIADO = [
 # --------------------------------------------------------------------------- #
 # Helpers de dibujo (locales: no tocamos comun/estilo.py)
 # --------------------------------------------------------------------------- #
-
-
-def tilde_ok() -> VGroup:
-    """Un tilde dibujado a mano (no dependemos de que la fuente tenga el glifo)."""
-    trazo_corto = Line([-0.18, 0.02, 0], [-0.05, -0.15, 0])
-    trazo_largo = Line([-0.05, -0.15, 0], [0.22, 0.22, 0])
-    return VGroup(trazo_corto, trazo_largo).set_stroke(POSITIVO, width=6)
-
-
-def cruz(color=NEGATIVO, tam: float = 0.2, grosor: float = 6) -> VGroup:
-    """Una X dibujada a mano."""
-    a = Line([-tam, -tam, 0], [tam, tam, 0])
-    b = Line([-tam, tam, 0], [tam, -tam, 0])
-    return VGroup(a, b).set_stroke(color, width=grosor)
 
 
 class Album(VGroup):
@@ -634,11 +621,6 @@ class ProblemaL(Scene):
         self.panel = PanelCodigo(CODIGO, ancho=6.3, tam_fuente=18)
         self.panel.to_edge(LEFT, buff=0.45)
         self.panel.shift(UP * 0.15)
-        # El resaltador que viene por defecto es un poco mas alto que la linea
-        # y se comia la de abajo: lo ajustamos al espaciado real del panel.
-        lineas = self.panel.codigo.code_lines
-        espaciado = abs(lineas[1].get_center()[1] - lineas[0].get_center()[1])
-        self.panel.resaltador.stretch_to_fit_height(espaciado * 1.02)
         self.panel.aparecer(self)
 
         self.vars = PanelVariables(["x", "i", "packs", "distintos"], tam=22)
@@ -658,24 +640,6 @@ class ProblemaL(Scene):
     # ------------------------------------------------------------------ #
     # Utilitarios del tablero
     # ------------------------------------------------------------------ #
-
-    def asignar_varias(self, pares, tiempo: float = 0.32) -> None:
-        """Como `PanelVariables.asignar`, pero varias variables de una sola vez."""
-        anims = []
-        cambios = []
-        for nombre, valor, color in pares:
-            fila = self.vars.filas[nombre]
-            viejo = fila[2]
-            nuevo = Text(
-                str(valor), font=FUENTE_MONO, color=color, font_size=self.vars.tam
-            )
-            nuevo.next_to(fila[1], RIGHT, buff=0.2)
-            anims += [FadeOut(viejo, shift=UP * 0.15), FadeIn(nuevo, shift=UP * 0.15)]
-            cambios.append((fila, viejo, nuevo))
-        self.play(*anims, run_time=tiempo)
-        for fila, viejo, nuevo in cambios:
-            fila.remove(viejo)
-            fila.add(nuevo)
 
     def decir(self, texto: str, color=TENUE, tam: float = 23) -> None:
         """Una linea de comentario entre el pack y el panel de variables."""
@@ -727,7 +691,8 @@ class ProblemaL(Scene):
         # Primero se limpian las variables del caso anterior y despues se dibuja
         # el album: si no, hay un instante con el tablero nuevo y datos viejos.
         self.panel.ir_a(self, L_INIT)
-        self.asignar_varias(
+        self.vars.asignar_muchas(
+            self,
             [("x", 0, TINTA), ("i", "-", TINTA), ("packs", 0, TINTA)], tiempo=0.3
         )
 
@@ -799,7 +764,8 @@ class ProblemaL(Scene):
                 run_time=0.35 + 0.22 * len(figuritas),
             )
         ultimo = pegados[-1][1] if pegados else 0
-        self.asignar_varias(
+        self.vars.asignar_muchas(
+            self,
             [
                 ("x", fin, POSITIVO),
                 ("i", ultimo + 1 if gana else ultimo - 1, POSITIVO),
@@ -852,7 +818,8 @@ class ProblemaL(Scene):
             tentativas.append(fig)
             i = j + 1 if adelante else j - 1
             self.panel.ir_a(self, L_AVANZA_I, tiempo=0.26)
-            self.asignar_varias(
+            self.vars.asignar_muchas(
+            self,
                 [("i", i, color), ("x", x + 1, color)], tiempo=0.28
             )
         else:

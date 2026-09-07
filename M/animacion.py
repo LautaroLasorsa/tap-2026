@@ -53,6 +53,7 @@ from comun.estilo import (  # noqa: E402
     portada,
     subtitulo,
     tiempo_de_lectura,
+    tilde_ok,
     titulo,
 )
 
@@ -200,13 +201,6 @@ EJEMPLO_SALIDA = ["11", "6", "15"]
 # --------------------------------------------------------------------------- #
 # Helpers visuales locales
 # --------------------------------------------------------------------------- #
-
-
-def tilde_ok() -> VGroup:
-    """Un tilde dibujado a mano (no dependemos de que la fuente tenga el glifo)."""
-    trazo_corto = Line([-0.18, 0.02, 0], [-0.05, -0.15, 0])
-    trazo_largo = Line([-0.05, -0.15, 0], [0.22, 0.22, 0])
-    return VGroup(trazo_corto, trazo_largo).set_stroke(POSITIVO, width=6)
 
 
 def pastilla(texto: str, color=DESTACADO, tam: float = 17) -> VGroup:
