@@ -102,8 +102,24 @@ una sola serie:
 * **`Terminal`**: cajita con `entrada` y `salida`, para mostrar el caso de
   ejemplo tal cual entra y sale.
 
-Cada problema aporta ademas su propia **metafora visual** en su archivo: en A
-es una linea de tiempo de 0 a 5 horas.
+## Una metafora visual por problema
+
+Lo que no esta en `comun/` es justamente lo que hace distinto a cada video: el
+dibujo que vuelve *obvia* la observacion clave. Cada uno vive como `VGroup`
+local en su `animacion.py`.
+
+| | Metafora | Que hace evidente |
+|---|---|---|
+| A | linea de tiempo de 0 a 5 horas con un marcador en la mitad | de que lado del punto medio cae el instante |
+| B | cinta de casilleros con una ventana de 5 celdas que se desliza | que el algoritmo es literalmente ese recorrido; verde = encaja, cruz roja = descarte |
+| C | dos filas de chips (Agustin arriba, Brian abajo) con un "techo" que se barre de derecha a izquierda | que el techo es el minimo por sufijo, y que la respuesta es `min(valor_i, techo_i)` |
+| F | escalera de cuadraditos rebanada en capas horizontales, cada capa un camino minimo en la red | que `f` es concava (minimo de lineales), asi que ninguna mezcla mejora la mejor capa pura |
+| I | una torre de bloques por jugador, que crece con cada ronda ganada | de un vistazo, si el maximo es unico (campeon) o compartido (empate) |
+| J | un color por caracter y un triangulo de celdas (una por intervalo) que se prenden verde o rojo | el testigo del DP: la primera ficha se va con dos socios y el hueco del medio se vacia solo |
+| K | cada ruedita como un reloj de 9 horas con una aguja que rota | que girar al derecho y al reves difiere en `2d`, y que 2 es invertible mod 9 (`d = 5R`) |
+| L | huecos del album arriba, tira del pack abajo, flechas de pegado entre medio | que pegar en huecos crecientes obliga a leer en orden, asi que **las flechas no pueden cruzarse** |
+| M | hilera de barriles en la ladera + el segment tree arriba, cada nodo rotulado con la capacidad libre | que "los barriles 1 a 6" son solo dos bloques, y como el lazy se parte al bajar |
+| N | dos "semillas" (par e impar) y una fila de `N-2` celdas verdes/grises | que una ventana de 3 es palindromo sii `s[i]==s[i+2]`, asi que las paridades son independientes |
 
 ## La estructura narrativa (la misma para todos)
 
@@ -166,3 +182,48 @@ traduccion a Python se rompe, el render falla en vez de mentir.
   `DBG(se)` que ya no existe en `A.cpp`. El script compila los `.cpp` de nuevo.
 * **`--disable_caching`**: mientras se itera, el cache de Manim confunde mas de
   lo que ahorra.
+
+### Lo que aparecio al hacer los otros nueve
+
+* **Dos variantes mas del clasico "`.move_to()` deja los hijos atras"**:
+  * en I, `TorresPuntaje` guardaba las coordenadas x de las columnas en una
+    lista calculada en `__init__`; al mover el grupo, los bloques que se
+    agregaban despues se ubicaban con datos obsoletos. Se arreglo leyendo
+    `base.get_center()` en el momento de apilar.
+  * en J, `Piramide.x_de()` devolvia coordenadas **locales** y `y_fichas()`
+    absolutas; mezclarlas dibujaba los arcos encima del panel de codigo. Regla:
+    si una clase expone posiciones, que sean todas del mismo sistema.
+* **El resaltador tapaba la linea de abajo**: el alto por defecto no coincide
+  con el alto real de linea del `PanelCodigo`. Lo encontro L y lo ajusto local.
+* **Reset de variables al empezar cada caso** (F, L, M): igual que
+  `terminal.limpiar()`, el `PanelVariables` arrastra los valores del caso
+  anterior si no se limpia.
+* **Cuando el codigo no cabe, no se encoge: se recorta**. L son 80 lineas de
+  C++ con macros y M son 125; en pantalla van 18 y 23 respectivamente (solo la
+  funcion central), y el resto se cuenta con dibujos. Achicar la tipografia
+  hasta que entre todo hace el video ilegible.
+* **`TablaEjemplos` no sirve para entradas multilinea**: F comprimio cada caso
+  con `|` como separador (aclarado en la cabecera) y M la reemplazo por dos
+  `Paragraph` en columnas, porque su ejemplo tiene 9 lineas.
+* **`bitset` de C++ -> enteros grandes de Python** (J): `dpT[R] |= (1 << L) >> 1`
+  da 0 justo para `L = 0`, lo que elimina el `if(L)` del C++.
+* **Verificacion mas alla de los `.in`**: J corrio un stress contra fuerza
+  bruta (1600 cadenas, 0 diferencias), L 500 casos random contra el C++ recien
+  compilado, y M dejo la salida completa `assert`-eada en la escena. Los `.in`
+  de ejemplo son pocos; si la traduccion tiene alguna sutileza, conviene el
+  stress.
+* **Mas discrepancias de datos**: `N4.in` (`1 0 26`) y `L3.in` (`1 9 / 9`) no
+  son ejemplos del cuaderno, son casos extra del repo. Por eso cada caso se
+  rotula con el nombre del archivo, no con "ejemplo 3".
+* **Tropiezo de orquestacion**: dos agentes mandaron su render con
+  `run_in_background` y se quedaron esperando una notificacion que nunca les
+  iba a llegar. El brief ahora dice explicitamente que el render va en primer
+  plano. Uno de los "cerradores" que lance para rescatarlos hubo que matarlo
+  con `TaskStop` para que no editara el mismo archivo en paralelo con el
+  agente original, que termino solo.
+* **Helpers duplicados, pendientes de unificar en `comun/`**: la cruz roja
+  dibujada a mano (`cruz()` / `cruz_no()`) la escribieron B, J y L por
+  separado; `asignar_varias` (varias variables en un solo `play`) la escribio
+  L. Ojo con `HileraBarriles` de M: **no se puede escalar** (los offsets de
+  rotulos estan en unidades sin escalar), solo reubicar con
+  `posicionar(x, y_suelo)`.
