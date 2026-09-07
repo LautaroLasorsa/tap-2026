@@ -17,11 +17,15 @@ from manim import (  # noqa: E402
     ORIGIN,
     RIGHT,
     UP,
+    Arrow,
     Circumscribe,
+    Create,
+    CurvedArrow,
     FadeIn,
     FadeOut,
     Flash,
     Rectangle,
+    RoundedRectangle,
     Scene,
     Text,
     Transform,
@@ -35,6 +39,7 @@ from comun.estilo import (  # noqa: E402
     DESTACADO,
     FUENTE_MONO,
     FUENTE_TEXTO,
+    NEGATIVO,
     POSITIVO,
     TENUE,
     TINTA,
@@ -44,6 +49,7 @@ from comun.estilo import (  # noqa: E402
     TablaEjemplos,
     Terminal,
     configurar,
+    cruz,
     desvanecer_todo,
     portada,
     subtitulo,
@@ -137,6 +143,131 @@ ENTRADA_SALIDA = [
 ]
 
 EJEMPLOS_ENUNCIADO = [("4\n5 -2 -2 3\n-1 10 4 8", "4"), ("1\n-5\n12", "0")]
+
+# Una partida cualquiera, para mostrar por que el juego se reduce a una jugada
+# por jugador: (quien, indice al que avanza, puntaje que queda).
+JUGADAS_EJEMPLO = [("A", 2, 3), ("B", 3, 7), ("A", 5, 8), ("B", 6, 1)]
+
+
+class JugadaCarta(VGroup):
+    """Una jugada suelta: quien la hizo, a que indice avanzo y como queda s."""
+
+    def __init__(self, nombre: str, indice: int, puntaje: int, color, ancho: float = 2.2):
+        super().__init__()
+        self.color_base = color
+        self.marco = RoundedRectangle(
+            width=ancho,
+            height=1.5,
+            corner_radius=0.12,
+            stroke_color=color,
+            stroke_width=2.5,
+            fill_color=color,
+            fill_opacity=0.1,
+        )
+        self.nombre = Text(
+            nombre, font=FUENTE_TEXTO, weight="BOLD", color=color, font_size=19
+        )
+        self.salto = Text(f"avanza a {indice}", font=FUENTE_MONO, color=TENUE, font_size=15)
+        self.puntaje = Text(f"s = {puntaje}", font=FUENTE_MONO, color=TINTA, font_size=21)
+        cuerpo = VGroup(self.nombre, self.salto, self.puntaje).arrange(DOWN, buff=0.14)
+        cuerpo.move_to(self.marco)
+        self.add(self.marco, cuerpo)
+
+
+class SecuenciaJugadas(VGroup):
+    """La tira de jugadas de una partida, con las flechas de turno entre medio.
+
+    Sirve para justificar la reduccion del juego: como cada jugada pisa el
+    puntaje entero, de las jugadas de un mismo jugador la unica que puede
+    contar es la ultima, y por lo tanto se puede suponer que cada uno juega a
+    lo sumo una vez.
+    """
+
+    def __init__(
+        self,
+        jugadas: list[tuple[str, int, int]],
+        ancho_carta: float = 2.2,
+        separacion: float = 0.6,
+    ):
+        super().__init__()
+        self.cartas = VGroup()
+        for quien, indice, puntaje in jugadas:
+            color = ACENTO if quien == "A" else ACENTO_2
+            nombre = "Agustin" if quien == "A" else "Brian"
+            self.cartas.add(JugadaCarta(nombre, indice, puntaje, color, ancho=ancho_carta))
+        self.cartas.arrange(RIGHT, buff=separacion)
+
+        self.flechas = VGroup()
+        for k in range(len(self.cartas) - 1):
+            self.flechas.add(
+                Arrow(
+                    start=self.cartas[k].get_right(),
+                    end=self.cartas[k + 1].get_left(),
+                    buff=0.06,
+                    stroke_width=3,
+                    color=TENUE,
+                    max_tip_length_to_length_ratio=0.4,
+                )
+            )
+        self.cruces = VGroup()
+        self.add(self.cartas, self.flechas, self.cruces)
+
+    def aparecer(self, escena: Scene, tiempo: float = 0.45) -> None:
+        for k, carta in enumerate(self.cartas):
+            if k:
+                escena.play(FadeIn(self.flechas[k - 1]), run_time=tiempo * 0.45)
+            escena.play(FadeIn(carta, shift=UP * 0.15), run_time=tiempo)
+
+    def tachar(self, escena: Scene, indices: list[int], tiempo: float = 0.7) -> None:
+        """Marca esas jugadas como pisadas: puntaje tachado y carta apagada."""
+        nuevas = VGroup()
+        apagar = []
+        for k in indices:
+            carta = self.cartas[k]
+            equis = cruz(color=NEGATIVO, tam=0.17, grosor=5)
+            equis.next_to(carta.puntaje, RIGHT, buff=0.19)
+            nuevas.add(equis)
+            apagar.append(carta.marco.animate.set_stroke(TENUE, opacity=0.45))
+            apagar.append(carta.puntaje.animate.set_color(TENUE))
+            apagar.append(carta.nombre.animate.set_opacity(0.45))
+        self.cruces.add(*nuevas)
+        escena.play(FadeIn(nuevas, scale=1.4), *apagar, run_time=tiempo)
+
+    def destacar(self, escena: Scene, indices: list[int], tiempo: float = 0.5) -> None:
+        escena.play(
+            *[
+                self.cartas[k].marco.animate.set_stroke(DESTACADO, width=4)
+                for k in indices
+            ],
+            run_time=tiempo,
+        )
+
+    def flecha_directa(
+        self,
+        escena: Scene,
+        desde: int,
+        hasta: int,
+        color,
+        abajo: bool = False,
+        tiempo: float = 0.9,
+    ) -> VGroup:
+        """Arco que muestra que esa ultima jugada se podia hacer de una."""
+        borde_a = self.cartas[desde].get_bottom() if abajo else self.cartas[desde].get_top()
+        borde_b = self.cartas[hasta].get_bottom() if abajo else self.cartas[hasta].get_top()
+        salto = DOWN * 0.06 if abajo else UP * 0.06
+        arco = CurvedArrow(
+            borde_a + salto,
+            borde_b + salto,
+            angle=0.9 if abajo else -0.9,
+            color=color,
+            stroke_width=3,
+            tip_length=0.2,
+        )
+        rotulo = Text("podia ir derecho", font=FUENTE_MONO, color=color, font_size=16)
+        rotulo.next_to(arco, DOWN if abajo else UP, buff=0.08)
+        escena.play(Create(arco), run_time=tiempo)
+        escena.play(FadeIn(rotulo, shift=(DOWN if abajo else UP) * 0.1), run_time=0.4)
+        return VGroup(arco, rotulo)
 
 
 class Confrontacion(VGroup):
@@ -335,16 +466,108 @@ class ProblemaC(Scene):
         self.wait(tiempo_de_lectura(formato.texto_plano) + 2.5)
         self.play(FadeOut(pagina), run_time=0.6)
 
+    def reducir_a_dos_jugadas(self) -> None:
+        """Por que alcanza con mirar una sola jugada de cada jugador.
+
+        Cada jugada reemplaza el puntaje entero, asi que de las jugadas de un
+        mismo jugador solo puede contar la ultima: las de antes no dejan
+        ninguna huella y podia hacer esa ultima directamente.
+        """
+        arriba = subtitulo(
+            "Cada jugada no suma nada: pisa el puntaje entero.", tam=26
+        ).to_edge(UP, buff=0.65)
+        self.play(Write(arriba), run_time=1.0)
+
+        secuencia = SecuenciaJugadas(JUGADAS_EJEMPLO).move_to([0, 0.15, 0])
+        secuencia.aparecer(self, tiempo=0.5)
+        self.wait(0.3)
+
+        abajo = subtitulo(
+            "Una partida cualquiera, jugada por jugada.", tam=23
+        ).move_to([0, -2.55, 0])
+        self.play(FadeIn(abajo, shift=UP * 0.15), run_time=0.6)
+        self.wait(0.9)
+
+        secuencia.tachar(self, [0, 1], tiempo=0.8)
+        secuencia.destacar(self, [2, 3], tiempo=0.5)
+        nuevo_arriba = subtitulo(
+            "De las jugadas de cada uno, la unica que puede contar es la ultima.", tam=26
+        ).move_to(arriba)
+        self.play(Transform(arriba, nuevo_arriba), run_time=0.8)
+        self.wait(1.1)
+
+        arco_a = secuencia.flecha_directa(self, 0, 2, ACENTO, tiempo=0.9)
+        nuevo_arriba = subtitulo(
+            "La jugada de Agustin en 2 no dejo huella: podia ir derecho al 5.", tam=26
+        ).move_to(arriba)
+        nuevo_abajo = subtitulo(
+            "Ya parado en 5, lo unico que importa es lo que viene despues del 5.", tam=23
+        ).move_to(abajo)
+        self.play(Transform(arriba, nuevo_arriba), Transform(abajo, nuevo_abajo), run_time=0.9)
+        self.wait(1.4)
+
+        arco_b = secuencia.flecha_directa(self, 1, 3, ACENTO_2, abajo=True, tiempo=0.9)
+        nuevo_arriba = subtitulo(
+            "Lo mismo para Brian: su jugada en 3 la pisa la de Agustin en 5.", tam=26
+        ).move_to(arriba)
+        nuevo_abajo = subtitulo(
+            "La que le cuenta es la ultima, y esa la hace despues de la de Agustin.", tam=23
+        ).move_to(abajo)
+        self.play(Transform(arriba, nuevo_arriba), Transform(abajo, nuevo_abajo), run_time=0.9)
+        self.wait(1.5)
+
+        sobran = VGroup(secuencia.cartas[0], secuencia.cartas[1], secuencia.flechas)
+        self.play(
+            FadeOut(sobran),
+            FadeOut(secuencia.cruces),
+            FadeOut(arco_a),
+            FadeOut(arco_b),
+            run_time=0.6,
+        )
+        pareja = VGroup(secuencia.cartas[2], secuencia.cartas[3])
+        nuevo_arriba = subtitulo(
+            "Alcanza entonces con suponer una sola jugada de cada uno:", tam=26
+        ).move_to(arriba)
+        nuevo_abajo = subtitulo(
+            "Agustin se planta en un i (o nunca juega, i=0) y Brian pisa con un y > i.",
+            tam=23,
+        ).move_to(abajo)
+        self.play(
+            pareja.animate.arrange(RIGHT, buff=1.1).move_to([0, 0.15, 0]),
+            Transform(arriba, nuevo_arriba),
+            Transform(abajo, nuevo_abajo),
+            run_time=0.9,
+        )
+        flecha = Arrow(
+            start=pareja[0].get_right(),
+            end=pareja[1].get_left(),
+            buff=0.06,
+            stroke_width=3,
+            color=TENUE,
+            max_tip_length_to_length_ratio=0.4,
+        )
+        rotulo_flecha = Text(
+            "y > i", font=FUENTE_MONO, color=TENUE, font_size=16
+        ).next_to(flecha, UP, buff=0.1)
+        self.play(FadeIn(flecha), FadeIn(rotulo_flecha), run_time=0.4)
+        self.wait(1.6)
+
+        self.play(
+            FadeOut(pareja),
+            FadeOut(flecha),
+            FadeOut(rotulo_flecha),
+            FadeOut(arriba),
+            FadeOut(abajo),
+            run_time=0.6,
+        )
+
     def explicar_idea(self) -> None:
-        enunciado = subtitulo(
-            "Cada uno, en su turno, puede saltar a un indice y pisar el puntaje.",
-            tam=26,
-        ).to_edge(UP, buff=0.7)
+        self.reducir_a_dos_jugadas()
+
         pregunta = subtitulo(
             "Si Agustin se planta en la posicion i, ¿que puede hacer Brian despues?",
             tam=26,
-        ).next_to(enunciado, DOWN, buff=0.25)
-        self.play(Write(enunciado), run_time=1.1)
+        ).to_edge(UP, buff=0.7)
         self.play(FadeIn(pregunta, shift=UP * 0.2), run_time=0.8)
         self.wait(0.4)
 
@@ -353,7 +576,7 @@ class ProblemaC(Scene):
         tablero.aparecer(self, tiempo=1.0)
         self.wait(0.5)
 
-        self.play(FadeOut(enunciado), FadeOut(pregunta), run_time=0.5)
+        self.play(FadeOut(pregunta), run_time=0.5)
 
         clave = subtitulo(
             "Brian se guarda el B mas chico que le queda, y lo usa si hace falta.",
