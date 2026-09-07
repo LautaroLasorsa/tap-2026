@@ -38,17 +38,21 @@ from comun.estilo import (  # noqa: E402
     ACENTO_2,
     DESTACADO,
     FUENTE_MONO,
+    FUENTE_TEXTO,
     NEGATIVO,
     POSITIVO,
     TENUE,
     TINTA,
+    PaginaEnunciado,
     PanelCodigo,
     PanelVariables,
+    TablaEjemplos,
     Terminal,
     configurar,
     desvanecer_todo,
     portada,
     subtitulo,
+    tiempo_de_lectura,
     titulo,
 )
 
@@ -88,6 +92,50 @@ CASOS = [
 ]
 
 COLOR_DE = {"-": ACENTO, "=": DESTACADO, "+": NEGATIVO}
+
+# Enunciado tal cual aparece en el cuaderno de problemas, para quien quiera
+# leerlo antes de que empecemos a explicarlo.
+ENUNCIADO = [
+    (
+        None,
+        "Tu equipo esta participando en el Torneo Argentino de Programacion, una "
+        "competencia que dura exactamente 5 horas en total.",
+    ),
+    (
+        None,
+        "En la cabeza tenes la voz de tu coach sonando como un rulo de tambor: "
+        "“Tienen que hacer reunion de equipo a la mitad. A la mitad, justo a la "
+        "mitad de la prueba, se tienen que reunir y discutir la estrategia para la "
+        "mitad de competencia que queda.”",
+    ),
+    (
+        None,
+        "Desde el comienzo de la prueba, han transcurrido exactamente H horas, M "
+        "minutos y S segundos. Tu equipo esta muy nervioso. Tan nervioso, que ninguno "
+        "de los integrantes puede hacer mentalmente el calculo de si ya ha pasado la "
+        "mitad de la prueba o no, por lo que deben programarlo.",
+    ),
+    (
+        None,
+        "Decidir si ha transcurrido mas de la mitad de la prueba, menos de la mitad, o "
+        "si estamos justo a la mitad.",
+    ),
+]
+
+ENTRADA_SALIDA = [
+    (
+        "Entrada",
+        "Una linea con tres enteros H, M y S (0 <= H <= 4, 0 <= M <= 59, 0 <= S <= 59).",
+    ),
+    (
+        "Salida",
+        "Una linea con un caracter '+' para indicar que ha transcurrido mas de la mitad "
+        "de la prueba, '-' para indicar que ha transcurrido menos de la mitad de la "
+        "prueba, o '=' para indicar que estamos justo a la mitad de la prueba.",
+    ),
+]
+
+EJEMPLOS_ENUNCIADO = [("1 2 3", "-"), ("3 1 2", "+"), ("2 30 0", "=")]
 
 
 def tilde_ok() -> VGroup:
@@ -135,6 +183,7 @@ class LineaTiempo(VGroup):
 class ProblemaA(Scene):
     def construct(self) -> None:
         self.presentar()
+        self.mostrar_enunciado()
         self.explicar_idea()
         self.armar_tablero()
         for archivo, entrada, esperado in CASOS:
@@ -154,6 +203,32 @@ class ProblemaA(Scene):
         self.play(FadeIn(placa[2], shift=UP * 0.2), run_time=0.7)
         self.wait(1.2)
         self.play(FadeOut(placa), run_time=0.6)
+
+    def mostrar_enunciado(self) -> None:
+        """El enunciado completo, en dos paginas, antes de explicar nada."""
+        relato = PaginaEnunciado("Problema A - A la mitad", ENUNCIADO)
+        relato.mostrar(self)
+
+        # Sin recortar cada parte por separado: se compone entera y despues se
+        # escala una sola vez, para que toda la tipografia quede consistente.
+        formato = PaginaEnunciado(
+            "Entrada y salida", ENTRADA_SALIDA, alto_max=99, con_pista=False
+        )
+        tabla = TablaEjemplos(EJEMPLOS_ENUNCIADO)
+        rotulo_ej = Text(
+            "Ejemplos", font=FUENTE_TEXTO, weight="BOLD", color=ACENTO_2, font_size=24
+        )
+        ejemplos = VGroup(rotulo_ej, tabla).arrange(DOWN, aligned_edge=LEFT, buff=0.35)
+        pagina = VGroup(formato, ejemplos, formato.pista).arrange(
+            DOWN, aligned_edge=LEFT, buff=0.6
+        )
+        if pagina.height > 6.6:
+            pagina.scale_to_fit_height(6.6)
+        pagina.move_to(ORIGIN)
+
+        self.play(FadeIn(pagina, shift=UP * 0.2), run_time=0.9)
+        self.wait(tiempo_de_lectura(formato.texto_plano) + 2.5)
+        self.play(FadeOut(pagina), run_time=0.6)
 
     def explicar_idea(self) -> None:
         enunciado = subtitulo(

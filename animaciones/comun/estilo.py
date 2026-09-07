@@ -12,6 +12,9 @@ La idea es que cada problema sea una instancia del mismo lenguaje visual:
 
 from __future__ import annotations
 
+import textwrap
+from collections.abc import Sequence
+
 from manim import (
     BLACK,
     DOWN,
@@ -22,8 +25,10 @@ from manim import (
     Create,
     FadeIn,
     FadeOut,
+    Line,
     ManimColor,
     Mobject,
+    Paragraph,
     Rectangle,
     Scene,
     Text,
@@ -79,6 +84,117 @@ def portada(letra: str, nombre: str, idea: str) -> VGroup:
     idea_txt = subtitulo(idea, tam=28)
 
     return VGroup(insignia, nom, idea_txt).arrange(DOWN, buff=0.45)
+
+
+def bloque(
+    texto: str, tam: float = 22, ancho_car: int = 92, color=TINTA, fuente: str | None = None
+) -> Paragraph:
+    """Parrafo justificado a la izquierda, con corte de linea automatico."""
+    lineas = textwrap.wrap(" ".join(texto.split()), width=ancho_car) or [" "]
+    return Paragraph(
+        *lineas,
+        font=fuente or FUENTE_TEXTO,
+        color=color,
+        font_size=tam,
+        line_spacing=0.65,
+        alignment="left",
+    )
+
+
+def tiempo_de_lectura(texto: str, palabras_por_seg: float = 6.0) -> float:
+    """Cuanto dejar una pagina de texto en pantalla.
+
+    Va a ritmo de lectura rapida a proposito: la pagina esta para el que quiera
+    leer el enunciado, y para eso siempre puede pausar (por eso la pista al pie).
+    """
+    return max(4.0, len(texto.split()) / palabras_por_seg)
+
+
+class PaginaEnunciado(VGroup):
+    """Una pagina de texto: el enunciado tal cual, para quien quiera leerlo.
+
+    `secciones` es una lista de `(encabezado, cuerpo)`; el encabezado puede ser
+    None para un parrafo suelto del relato.
+    """
+
+    def __init__(
+        self,
+        cabecera: str,
+        secciones: Sequence[tuple[str | None, str]],
+        tam: float = 22,
+        ancho_car: int = 92,
+        alto_max: float = 6.6,
+        con_pista: bool = True,
+    ):
+        super().__init__()
+        self.texto_plano = " ".join(cuerpo for _, cuerpo in secciones)
+
+        titulo_mob = Text(
+            cabecera, font=FUENTE_TEXTO, weight="BOLD", color=ACENTO, font_size=30
+        )
+        regla = Line(LEFT * 5.6, RIGHT * 5.6, color=TENUE, stroke_width=1.5)
+
+        partes = VGroup()
+        for encabezado, cuerpo in secciones:
+            if encabezado:
+                partes.add(
+                    Text(
+                        encabezado,
+                        font=FUENTE_TEXTO,
+                        weight="BOLD",
+                        color=ACENTO_2,
+                        font_size=tam + 2,
+                    )
+                )
+            partes.add(bloque(cuerpo, tam=tam, ancho_car=ancho_car))
+        partes.arrange(DOWN, aligned_edge=LEFT, buff=0.3)
+
+        cuerpo_grupo = VGroup(titulo_mob, regla, partes).arrange(DOWN, buff=0.3)
+        titulo_mob.align_to(partes, LEFT)
+        regla.align_to(partes, LEFT)
+        if cuerpo_grupo.height > alto_max:
+            cuerpo_grupo.scale_to_fit_height(alto_max)
+        self.add(cuerpo_grupo)
+        self.cuerpo = cuerpo_grupo
+
+        self.pista = Text(
+            "podes pausar para leerlo con calma",
+            font=FUENTE_TEXTO,
+            color=TENUE,
+            font_size=18,
+        )
+        self.pista.next_to(cuerpo_grupo, DOWN, buff=0.45).align_to(cuerpo_grupo, LEFT)
+        if con_pista:
+            self.add(self.pista)
+
+    def mostrar(self, escena: Scene, espera: float | None = None) -> None:
+        escena.play(FadeIn(self, shift=UP * 0.2), run_time=0.9)
+        escena.wait(espera if espera is not None else tiempo_de_lectura(self.texto_plano))
+        escena.play(FadeOut(self), run_time=0.6)
+
+
+class TablaEjemplos(VGroup):
+    """Los casos de ejemplo del enunciado: entrada -> salida."""
+
+    def __init__(self, casos: Sequence[tuple[str, str]], tam: float = 24):
+        super().__init__()
+        cab_in = Text("entrada", font=FUENTE_TEXTO, color=TENUE, font_size=tam - 4)
+        cab_out = Text("salida", font=FUENTE_TEXTO, color=TENUE, font_size=tam - 4)
+        filas = [(cab_in, cab_out)]
+        for entrada, salida in casos:
+            filas.append(
+                (
+                    Text(entrada, font=FUENTE_MONO, color=TINTA, font_size=tam),
+                    Text(salida, font=FUENTE_MONO, color=DESTACADO, font_size=tam),
+                )
+            )
+
+        col_in = VGroup(*[f[0] for f in filas]).arrange(DOWN, aligned_edge=LEFT, buff=0.28)
+        col_out = VGroup(*[f[1] for f in filas]).arrange(DOWN, aligned_edge=LEFT, buff=0.28)
+        col_out.next_to(col_in, RIGHT, buff=1.6)
+        for izq, der in filas:
+            der.match_y(izq)
+        self.add(col_in, col_out)
 
 
 class PanelCodigo(VGroup):
@@ -144,7 +260,7 @@ class PanelCodigo(VGroup):
 class PanelVariables(VGroup):
     """Tabla `nombre = valor` que se actualiza durante la traza."""
 
-    def __init__(self, nombres: list[str], tam: float = 24):
+    def __init__(self, nombres: Sequence[str], tam: float = 24):
         super().__init__()
         self.tam = tam
         self.filas: dict[str, VGroup] = {}
@@ -263,14 +379,18 @@ __all__ = [
     "LEFT",
     "NEGATIVO",
     "POSITIVO",
+    "PaginaEnunciado",
     "PanelCodigo",
     "PanelVariables",
     "TENUE",
     "TINTA",
+    "TablaEjemplos",
     "Terminal",
+    "bloque",
     "configurar",
     "desvanecer_todo",
     "portada",
     "subtitulo",
+    "tiempo_de_lectura",
     "titulo",
 ]

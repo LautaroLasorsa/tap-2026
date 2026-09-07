@@ -67,6 +67,11 @@ una sola serie:
   amarillo `#FFC857` para "mira aca", verde/rojo para si/no.
 * **`portada(letra, nombre, idea)`**: placa de titulo con la letra del problema
   y la idea central en una frase.
+* **`PaginaEnunciado`**: el enunciado completo en pantalla, con corte de linea
+  automatico y una pista al pie ("podes pausar para leerlo con calma"). El
+  tiempo en pantalla sale de `tiempo_de_lectura()`, a ritmo de lectura rapida:
+  la pagina esta para el que quiera leerla, y para eso puede pausar.
+* **`TablaEjemplos`**: los casos de ejemplo del enunciado, entrada -> salida.
 * **`PanelCodigo`**: el codigo Python en una ventana, con un resaltador
   amarillo semitransparente que se desliza a la linea que se esta ejecutando
   (`panel.ir_a(escena, n)`).
@@ -81,14 +86,17 @@ es una linea de tiempo de 0 a 5 horas.
 ## La estructura narrativa (la misma para todos)
 
 1. **Portada**: letra, nombre, y la idea del problema en una frase.
-2. **La idea**: el enunciado en dos renglones y la observacion clave, contada
+2. **El enunciado completo**, tal cual sale del cuaderno de problemas, en dos
+   paginas: el relato, y despues entrada / salida / ejemplos. Es para quien
+   quiera leerlo antes de que empecemos a explicarlo.
+3. **La idea**: el enunciado en dos renglones y la observacion clave, contada
    con dibujos antes de mostrar una sola linea de codigo.
-3. **El tablero**: aparece el codigo a la izquierda; a la derecha la metafora
+4. **El tablero**: aparece el codigo a la izquierda; a la derecha la metafora
    visual, las variables y la terminal.
-4. **Los casos**: se ejecuta cada `.in` de la carpeta del problema, siguiendo
+5. **Los casos**: se ejecuta cada `.in` de la carpeta del problema, siguiendo
    el codigo linea por linea, con las variables actualizandose y la salida
    comparada contra la esperada (tilde verde).
-5. **Cierre**: la moraleja en una frase.
+6. **Cierre**: la moraleja en una frase.
 
 Las salidas esperadas estan `assert`-eadas dentro de la escena, asi que si la
 traduccion a Python se rompe, el render falla en vez de mentir.
@@ -114,5 +122,13 @@ traduccion a Python se rompe, el render falla en vez de mentir.
     se agrego `terminal.limpiar()` al inicio de cada caso.
   * el tilde de "caso correcto" se dibuja con dos `Line` en vez de usar el
     glifo `✓`, para no depender de que la fuente lo tenga.
+* **El enunciado completo va antes de la explicacion** (pedido explicito): dos
+  paginas de texto plano. Para no convertir el video en una diapositiva de 45
+  segundos, el tiempo en pantalla va a ritmo de lectura rapida (~360 palabras
+  por minuto) y se avisa al pie que se puede pausar.
+* **Ojo con los ejemplos**: el cuaderno trae como ejemplo 2 la entrada `3 1 2`,
+  pero `A/A2.in` del repo tiene `3 2 1` (las dos dan `+`). La pagina del
+  enunciado muestra los ejemplos oficiales; la traza ejecuta los `.in` del
+  repo, y por eso cada caso se rotula con el nombre del archivo.
 * **`--disable_caching`**: mientras se itera, el cache de Manim confunde mas de
   lo que ahorra.
