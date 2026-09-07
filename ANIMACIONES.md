@@ -101,6 +101,8 @@ una sola serie:
   `vars.asignar(escena, "t", 3723)`.
 * **`Terminal`**: cajita con `entrada` y `salida`, para mostrar el caso de
   ejemplo tal cual entra y sale.
+* **`tilde_ok()` y `cruz()`**: el tilde verde y la X roja, dibujados con
+  `Line` en vez de con glifos, para no depender de que la fuente los tenga.
 
 ## Una metafora visual por problema
 
@@ -193,8 +195,12 @@ traduccion a Python se rompe, el render falla en vez de mentir.
   * en J, `Piramide.x_de()` devolvia coordenadas **locales** y `y_fichas()`
     absolutas; mezclarlas dibujaba los arcos encima del panel de codigo. Regla:
     si una clase expone posiciones, que sean todas del mismo sistema.
-* **El resaltador tapaba la linea de abajo**: el alto por defecto no coincide
-  con el alto real de linea del `PanelCodigo`. Lo encontro L y lo ajusto local.
+* **El resaltador tapaba la linea de abajo**: el alto era
+  `primera.height + 0.18`, y ese margen fijo no acompania al
+  `scale_to_fit_width` del panel, asi que cuanto mas codigo entraba mas se
+  pasaba: con las 23 lineas de M cubria dos lineas a la vez. Ahora sale de la
+  **mediana del paso real entre lineas**, asi que escala solo. Lo encontro L
+  primero y lo parcheo local; el arreglo termino en `comun/estilo.py`.
 * **Reset de variables al empezar cada caso** (F, L, M): igual que
   `terminal.limpiar()`, el `PanelVariables` arrastra los valores del caso
   anterior si no se limpia.
@@ -221,9 +227,24 @@ traduccion a Python se rompe, el render falla en vez de mentir.
   plano. Uno de los "cerradores" que lance para rescatarlos hubo que matarlo
   con `TaskStop` para que no editara el mismo archivo en paralelo con el
   agente original, que termino solo.
-* **Helpers duplicados, pendientes de unificar en `comun/`**: la cruz roja
-  dibujada a mano (`cruz()` / `cruz_no()`) la escribieron B, J y L por
-  separado; `asignar_varias` (varias variables en un solo `play`) la escribio
-  L. Ojo con `HileraBarriles` de M: **no se puede escalar** (los offsets de
+* **Lo que estaba duplicado** (pase de DRY al final, ya hecho): `tilde_ok()`
+  estaba **byte por byte en los diez archivos** - venia de A, donde se habia
+  definido local, y cada agente la copio con la plantilla. La cruz roja
+  aparecio en cuatro variantes (`cruz_no()` en B, I y J con tamanios y grosores
+  distintos, `cruz()` parametrizada en L). Las dos viven ahora en
+  `comun/estilo.py`, y `asignar_varias` de L paso a ser
+  `PanelVariables.asignar_muchas`. Moraleja para la proxima: si la plantilla
+  define un helper local, va a terminar en los diez archivos.
+* **El reemplazo mecanico de `cruz_no()` por `cruz()` dejo un bug**: en J habia
+  una variable local llamada `cruz`, asi que quedo `cruz = cruz(tam=0.16)` y la
+  variable pisaba a la funcion importada. Lo agarro `ruff` con `F823`
+  ("referenced before assignment"), no el render. Vale la pena pasar
+  `uvx ruff check --select F,E9` despues de un search-and-replace asi.
+* Ojo con `HileraBarriles` de M: **no se puede escalar** (los offsets de
   rotulos estan en unidades sin escalar), solo reubicar con
   `posicionar(x, y_suelo)`.
+* **Los borradores y los finales no comparten linea de tiempo**: a 15 fps una
+  animacion de 0.32 s se redondea a 5 frames (0.333 s) y a 60 fps a 19
+  (0.317 s). Sobre cientos de animaciones eso corre varios segundos, asi que un
+  frame del borrador en el segundo 120 no muestra lo mismo que el final en el
+  segundo 120.
