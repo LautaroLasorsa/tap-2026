@@ -269,6 +269,35 @@ frames de los agentes que los hicieron.
   (`ArbolChico`, `ArbolSegmentos`, `bajar_lazy`) y las aserciones contra el
   arbol real, que estaban bien.
 
+Y al hacerlo aparecieron tres defectos mas, los tres encontrados mirando
+frames a mano despues de que el agente reportara "listo":
+
+* **La coordenada vieja, por tercera vez.** `y_total[i]` se guardaba en
+  `__init__` como una `y` **absoluta**, o sea antes del `move_to` que ubica el
+  arbol. El texto original se movia con el grupo, pero cada
+  `Transform(..., _texto_total(...))` creaba el numero nuevo en la coordenada
+  vieja: los totales de los nodos internos aterrizaban en `y = -0.30` y los de
+  las hojas en `y = -1.36`, o sea afuera de su caja, flotando en los huecos
+  entre nodos. Ya nos habia pasado en I (`TorresPuntaje` cacheaba las x de las
+  columnas) y en J (coordenadas locales mezcladas con absolutas). **La regla
+  general, ahora si:** una clase que se va a mover no guarda coordenadas
+  calculadas en `__init__`; guarda **offsets** y lee el mobject vivo
+  (`self.cajas[i].get_center()`) en el momento de dibujar.
+* **`Indicate` sobre una caja con relleno la deja ilegible.** `resaltar` hacia
+  `Indicate(caja, color=DESTACADO)`, que pinta el **relleno** entero de
+  amarillo; encima de ese amarillo el `cap` (TENUE) y el `suma` (TINTA) del
+  nodo no se leian -- justo los numeros que el flash esta seniando. Ahora el
+  flash es solo del **borde** (`set_stroke(color, width=5)` y vuelta).
+* **El paso de los badges salia del ancho del badge equivocado.** Con dos
+  pastillas en una hoja (`+3` y `vaciar`), el paso se calculaba con el ancho de
+  *cada* una; como `vaciar` es mas ancha que `+3`, la segunda se le metia
+  encima a la primera. Sale del ancho de la mas ancha de la fila.
+
+Y una de consistencia: el `vaciar` que **baja** del padre tenia que tachar la
+suma del hijo igual que el que se aplica directo. Sin eso quedaban tres hojas
+con `vaciar` y solo una con la suma tachada, y esa diferencia no significaba
+nada. El tachado salio a un helper (`_tachon`) que ahora usan los dos caminos.
+
 Dos cosas de proceso:
 
 * **La receta de los `partial_movie_files` corruptos.** El render final de
