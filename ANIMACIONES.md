@@ -185,6 +185,43 @@ traduccion a Python se rompe, el render falla en vez de mentir.
 * **`--disable_caching`**: mientras se itera, el cache de Manim confunde mas de
   lo que ahorra.
 
+### La ronda de revision (C, F, J)
+
+Con los diez videos hechos, mirarlos completos encontro tres agujeros que la
+revision por frames no podia encontrar: los frames verifican el **layout**, no
+el **argumento**.
+
+* **C - faltaba justificar por que el juego se reduce a dos jugadas.** El video
+  pasaba directo a "Agustin se planta en i y Brian le pone un techo". El
+  argumento natural es que cada jugada *pisa* el puntaje, asi que de las
+  jugadas de un mismo jugador solo la ultima deja huella y las anteriores se
+  podian haber jugado directo. **Ojo que asi no cierra para Brian**: el indice
+  es compartido, y adelantarlo tambien le recorta las opciones a Agustin, asi
+  que no es un intercambio gratis. Lo que si vale: una vez que Agustin se
+  planta en `i`, todo lo anterior quedo pisado y solo importa el sufijo
+  `(i, N]`. Vale la pena el matiz - el argumento corto es lindo y es falso.
+* **F - "mezclar capas" no estaba definido en ningun lado**, y encima el video
+  decia solo la mitad del argumento. Una mezcla es dos o mas coeficientes
+  positivos (la escalera de la mezcla es la suma de las de sus capas). Y hacen
+  falta las dos mitades: (1) `f` concava da
+  `f(sum ai*capa_i) >= sum ai*f(capa_i)`, o sea mezclar solo puede *subir* el
+  numerador; (2) el denominador es **exactamente** lineal, asi que el cociente
+  de la mezcla es una *mediante* de los cocientes puros, y una mediante nunca
+  cae por debajo del mas chico. Sin la segunda, el argumento no concluye nada.
+* **J - faltaba el bitset, que es el punto de la solucion.** El DP es
+  `O(N^4)` a mano; las mascaras dividen por el tamanio de palabra. Y de paso
+  **el docstring tenia mal la complejidad**: decia `O(N^3/64)` cuando son
+  `O(N^2)` intervalos por `O(N)` candidatos `i` por `O(N/64)` palabras, o sea
+  `O(N^4/64)`. La cota es floja (midiendo el conteo real de intersecciones
+  crece como ~`N^2.2`, porque el `break` corta en el primer testigo), pero el
+  peor caso es `N^4/64`. Con `N <= 999` eso es del orden de `10^12` pasos sin
+  bitset, que es justo por que hace falta.
+
+Moraleja: la revision por frames encuentra solapamientos y texto cortado, pero
+un video puede estar impecable de layout y saltearse el paso que hace que el
+algoritmo sea correcto. Eso solo lo encuentra alguien que mire el video
+entero preguntandose "y por que?".
+
 ### Lo que aparecio al hacer los otros nueve
 
 * **Dos variantes mas del clasico "`.move_to()` deja los hijos atras"**:
