@@ -23,6 +23,7 @@ from manim import (  # noqa: E402
     Circle,
     Circumscribe,
     Create,
+    Dot,
     FadeIn,
     FadeOut,
     Flash,
@@ -51,6 +52,7 @@ from comun.estilo import (  # noqa: E402
     PanelVariables,
     TablaEjemplos,
     configurar,
+    cruz,
     desvanecer_todo,
     portada,
     subtitulo,
@@ -201,6 +203,85 @@ def mejor_camino(n: int, aristas: list[tuple[int, int]], nivel: int):
     return int(d[n - 1]), list(reversed(camino))
 
 
+def linea_texto(texto: str, tam: float = 26, ancho_max: float = 12.9) -> Text:
+    """Un subtitulo que nunca se sale por los costados de la pantalla."""
+    txt = subtitulo(texto, tam=tam)
+    if txt.width > ancho_max:
+        txt.scale_to_fit_width(ancho_max)
+    return txt
+
+
+def linea_mono(
+    texto: str, tam: float = 24, color=TINTA, ancho_max: float = 12.9
+) -> Text:
+    """Lo mismo que `linea_texto`, con la fuente de ancho fijo."""
+    txt = Text(texto, font=FUENTE_MONO, color=color, font_size=tam)
+    if txt.width > ancho_max:
+        txt.scale_to_fit_width(ancho_max)
+    return txt
+
+
+def fraccion(arriba: str, abajo: str, color=TINTA, tam: float = 26) -> VGroup:
+    """Una fraccion dibujada a mano: numerador, raya horizontal y denominador."""
+    num = Text(arriba, font=FUENTE_MONO, color=color, font_size=tam)
+    den = Text(abajo, font=FUENTE_MONO, color=color, font_size=tam)
+    ancho = max(num.width, den.width) + 0.18
+    raya = Line([-ancho / 2, 0, 0], [ancho / 2, 0, 0], color=color, stroke_width=3)
+    num.next_to(raya, UP, buff=0.10)
+    den.next_to(raya, DOWN, buff=0.10)
+    return VGroup(raya, num, den)
+
+
+class RectaValores(VGroup):
+    """Recta numerica horizontal para comparar cocientes.
+
+    Todo se agrega mientras la recta esta en el origen; recien despues se mueve
+    el grupo entero (si no, las coordenadas de las marcas quedarian corridas).
+    """
+
+    def __init__(self, minimo: float, maximo: float, largo: float = 10.0):
+        super().__init__()
+        self.minimo = minimo
+        self.maximo = maximo
+        self.largo = largo
+        self.eje = Line(
+            [-largo / 2, 0, 0], [largo / 2, 0, 0], color=TENUE, stroke_width=3
+        )
+        self.add(self.eje)
+
+    def x_de(self, valor: float) -> float:
+        proporcion = (valor - self.minimo) / (self.maximo - self.minimo)
+        return -self.largo / 2 + proporcion * self.largo
+
+    def punto(self, valor: float):
+        return np.array([self.x_de(valor), 0.0, 0.0])
+
+    def agregar_zona(self, desde: float, hasta: float, color, alto: float = 0.44):
+        """Una franja de fondo entre dos valores."""
+        izq, der = self.x_de(desde), self.x_de(hasta)
+        franja = Rectangle(width=der - izq, height=alto, stroke_width=0)
+        franja.set_fill(color, opacity=0.14)
+        franja.move_to([(izq + der) / 2, 0, 0])
+        self.add(franja)
+        return franja
+
+    def agregar_tramo(self, desde: float, hasta: float, color):
+        """El segmento entre dos valores, resaltado."""
+        tramo = Line(self.punto(desde), self.punto(hasta), color=color, stroke_width=9)
+        tramo.set_stroke(opacity=0.5)
+        self.add(tramo)
+        return tramo
+
+    def agregar_marca(self, valor: float, color, etiqueta: str) -> VGroup:
+        """Un punto sobre la recta con su valor escrito abajo."""
+        punto = Dot(self.punto(valor), color=color, radius=0.085)
+        texto = Text(etiqueta, font=FUENTE_MONO, color=color, font_size=20)
+        texto.move_to([self.x_de(valor), -0.42, 0])
+        marca = VGroup(punto, texto)
+        self.add(marca)
+        return marca
+
+
 class Red(VGroup):
     """La red de estaciones: nodos numerados y enlaces rotulados w1, w2, ..."""
 
@@ -272,7 +353,9 @@ class Red(VGroup):
 class Escalera(VGroup):
     """Las demoras w1..wM como cuadraditos apilados: una escalera no decreciente."""
 
-    def __init__(self, alturas: list[int], lado: float = 0.55):
+    def __init__(
+        self, alturas: list[int], lado: float = 0.55, color_desde: int = 0
+    ):
         super().__init__()
         self.alturas = alturas
         self.lado = lado
@@ -284,7 +367,8 @@ class Escalera(VGroup):
             for posicion, altura in enumerate(alturas):
                 if altura > nivel:
                     cuadro = Square(side_length=lado, stroke_color=TENUE, stroke_width=2)
-                    cuadro.set_fill(COLORES_CAPA[nivel % len(COLORES_CAPA)], opacity=0.5)
+                    color = COLORES_CAPA[(nivel + color_desde) % len(COLORES_CAPA)]
+                    cuadro.set_fill(color, opacity=0.5)
                     cuadro.move_to([self.x_de(posicion), (nivel + 0.5) * lado, 0])
                     fila.add(cuadro)
             self.filas.add(fila)
@@ -410,7 +494,7 @@ class ProblemaF(Scene):
         self.play(FadeIn(placa[0], scale=0.7), run_time=0.9)
         self.play(Write(placa[1]), run_time=0.9)
         self.play(FadeIn(placa[2], shift=UP * 0.2), run_time=0.7)
-        self.wait(1.2)
+        self.wait(0.9)
         self.play(FadeOut(placa), run_time=0.6)
 
     def mostrar_enunciado(self) -> None:
@@ -442,7 +526,7 @@ class ProblemaF(Scene):
         pagina.move_to(ORIGIN)
 
         self.play(FadeIn(pagina, shift=UP * 0.2), run_time=0.9)
-        self.wait(tiempo_de_lectura(formato.texto_plano) + 2.5)
+        self.wait(tiempo_de_lectura(formato.texto_plano) + 1.5)
         self.play(FadeOut(pagina), run_time=0.6)
 
     # ------------------------------------------------------------------ #
@@ -465,14 +549,14 @@ class ProblemaF(Scene):
         # y despues cada uno recibe dos animaciones a la vez).
         self.remove(escalera.base, escalera.filas, escalera.etiquetas)
         self.add(escalera)
-        self.wait(0.6)
+        self.wait(0.4)
 
         escala = subtitulo(
             "Escalar todas las demoras no cambia el coeficiente: importa solo la forma.",
             tam=26,
         ).next_to(cabecera, DOWN, buff=0.3)
         self.play(FadeIn(escala, shift=UP * 0.15), run_time=0.8)
-        self.wait(1.0)
+        self.wait(0.7)
         self.play(FadeOut(escala), run_time=0.4)
 
         # 1) La escalera se rebana en capas: cada fila es un sufijo.
@@ -495,7 +579,7 @@ class ProblemaF(Scene):
             rotulo.next_to(fila, RIGHT, buff=0.3)
             rotulos_capa.add(rotulo)
         self.play(FadeIn(rotulos_capa, lag_ratio=0.25), run_time=0.9)
-        self.wait(0.8)
+        self.wait(0.5)
 
         # 2) Que vale el coeficiente para una capa sola.
         red = Red(4, CASOS[0][2], CASOS[0][3]).move_to([3.4, -0.7, 0])
@@ -513,7 +597,7 @@ class ProblemaF(Scene):
             f"f = c[2] = {costo}", font=FUENTE_MONO, color=DESTACADO, font_size=26
         ).next_to(red, DOWN, buff=0.35)
         self.play(Write(numerador), run_time=0.7)
-        self.wait(0.8)
+        self.wait(0.5)
 
         denominador = Text(
             "w1 + ... + wk  =  k - 3 + 1",
@@ -525,7 +609,7 @@ class ProblemaF(Scene):
             "(las posiciones de la capa que caen entre 1 y k)", tam=20
         ).next_to(denominador, DOWN, buff=0.26)
         self.play(FadeIn(denominador, shift=UP * 0.15), FadeIn(cuantas), run_time=0.7)
-        self.wait(0.9)
+        self.wait(0.6)
 
         self.play(
             FadeOut(trazos),
@@ -536,26 +620,23 @@ class ProblemaF(Scene):
             run_time=0.5,
         )
 
-        # 3) Por que alcanza con mirar las capas puras.
-        concava = subtitulo(
-            "f es un mínimo de sumas, o sea cóncava: mezclar capas nunca mejora el cociente.",
-            tam=26,
-        ).next_to(cabecera, DOWN, buff=0.3)
-        self.play(FadeIn(concava, shift=UP * 0.15), run_time=0.9)
-        self.wait(1.1)
-        self.play(FadeOut(concava), run_time=0.35)
+        # 3) Que es mezclar capas, y por que alcanza con mirar las puras.
+        dibujo = self.definir_mezcla(cabecera, escalera, rotulos_capa, red)
+        titulo_sec, argumento = self.argumento_de_la_mezcla(cabecera, dibujo)
+        self.dibujar_mediante(titulo_sec, argumento)
+        self.play(FadeIn(cabecera), run_time=0.4)
 
         infimo = subtitulo(
             "La capa pura i > 1 tendría w1 = 0, que no vale; pero (1,...,1,T,...,T) se le acerca.",
             tam=26,
         ).next_to(cabecera, DOWN, buff=0.3)
         self.play(FadeIn(infimo, shift=UP * 0.15), run_time=0.9)
-        self.wait(1.0)
+        self.wait(0.8)
         por_eso = subtitulo("Por eso es ínfimo y no mínimo.", tam=26).next_to(
             infimo, DOWN, buff=0.25
         )
         self.play(FadeIn(por_eso), run_time=0.6)
-        self.wait(1.0)
+        self.wait(0.8)
 
         desvanecer_todo(self, tiempo=0.6)
 
@@ -571,9 +652,215 @@ class ProblemaF(Scene):
         ).next_to(formula, DOWN, buff=0.5)
         self.play(Write(formula), run_time=1.3)
         self.play(FadeIn(pie, shift=UP * 0.15), run_time=0.8)
-        self.wait(1.5)
+        self.wait(1.2)
 
         desvanecer_todo(self)
+
+    # ------------------------------------------------------------------ #
+
+    def definir_mezcla(
+        self, cabecera: Text, escalera: Escalera, rotulos: VGroup, red: Red
+    ) -> VGroup:
+        """Que es una capa "pura" y que es una "mezcla", dibujadas como escaleras."""
+        self.play(FadeOut(escalera), FadeOut(rotulos), FadeOut(red), run_time=0.5)
+
+        intro = linea_texto(
+            "Toda escalera se arma con coeficientes ai >= 0:", tam=26
+        ).next_to(cabecera, DOWN, buff=0.28)
+        formula = linea_mono(
+            "w  =  a1*capa1  +  a2*capa2  +  ...  +  aM*capaM", tam=25
+        ).next_to(intro, DOWN, buff=0.26)
+        self.play(FadeIn(intro, shift=UP * 0.15), run_time=0.55)
+        self.play(FadeIn(formula, shift=UP * 0.15), run_time=0.6)
+
+        mezcla = Escalera([1, 2, 2, 2]).scale(0.62)
+        pura_1 = Escalera([1, 1, 1, 1]).scale(0.62)
+        pura_2 = Escalera([0, 1, 1, 1], color_desde=1).scale(0.62)
+        igual = Text("=", font=FUENTE_MONO, color=TENUE, font_size=34)
+        mas = Text("+", font=FUENTE_MONO, color=TENUE, font_size=34)
+        cuenta = VGroup(mezcla, igual, pura_1, mas, pura_2).arrange(
+            RIGHT, buff=0.52, aligned_edge=DOWN
+        )
+        igual.shift(UP * 0.34)
+        mas.shift(UP * 0.34)
+        cuenta.move_to([0, -0.15, 0])
+
+        rotulo_mezcla = VGroup(
+            Text("mezcla", font=FUENTE_MONO, color=DESTACADO, font_size=22),
+            Text("w = (1,2,2,2)", font=FUENTE_MONO, color=TINTA, font_size=19),
+        ).arrange(DOWN, buff=0.10)
+        rotulo_mezcla.next_to(mezcla, UP, buff=0.24)
+        etiquetas = VGroup(rotulo_mezcla)
+        for esc, nombre, coeficiente, color in (
+            (pura_1, "capa 1", "a1 = 1", ACENTO),
+            (pura_2, "capa 2", "a2 = 1", ACENTO_2),
+        ):
+            arriba = Text(nombre, font=FUENTE_MONO, color=color, font_size=22)
+            arriba.next_to(esc, UP, buff=0.24)
+            abajo = Text(coeficiente, font=FUENTE_MONO, color=color, font_size=20)
+            abajo.next_to(esc, DOWN, buff=0.18)
+            etiquetas.add(arriba, abajo)
+
+        self.play(FadeIn(cuenta, shift=UP * 0.2, lag_ratio=0.15), run_time=1.0)
+        self.play(FadeIn(etiquetas, lag_ratio=0.2), run_time=0.7)
+        self.wait(0.9)
+
+        definicion = VGroup(
+            linea_texto("Apilar capas es sumar escaleras.", tam=25),
+            linea_texto(
+                'Un solo ai > 0 es una capa "pura"; dos o más a la vez, una "mezcla".',
+                tam=25,
+            ),
+        ).arrange(DOWN, buff=0.22)
+        definicion.move_to([0, -2.4, 0])
+        self.play(FadeIn(definicion[0], shift=UP * 0.12), run_time=0.55)
+        self.play(FadeIn(definicion[1], shift=UP * 0.12), run_time=0.6)
+        self.wait(1.3)
+        return VGroup(intro, formula, cuenta, etiquetas, definicion)
+
+    def argumento_de_la_mezcla(
+        self, cabecera: Text, previo: VGroup
+    ) -> tuple[Text, VGroup]:
+        """Las dos mitades: el numerador solo sube, el denominador es lineal."""
+        titulo_sec = linea_texto("Mezclar capas nunca baja el cociente", tam=30)
+        titulo_sec.set_color(TINTA).to_edge(UP, buff=0.7)
+        self.play(FadeOut(previo), FadeOut(cabecera), run_time=0.45)
+        self.play(FadeIn(titulo_sec, shift=DOWN * 0.12), run_time=0.55)
+
+        nombres = linea_mono(
+            "fi = f(capa i) = c[i-1]        Di = k - i + 1", tam=23, color=TENUE
+        )
+        paso_1 = linea_texto("1)  f es un mínimo de sumas: cóncava y homogénea.", tam=25)
+        frm_1 = linea_mono(
+            "f(a1*capa1 + a2*capa2)  >=  a1*f1 + a2*f2", tam=24, color=DESTACADO
+        )
+        nota_1 = linea_texto(
+            "el mínimo de una suma nunca es menor que la suma de los mínimos", tam=21
+        )
+        paso_2 = linea_texto("2)  El denominador sí es exactamente lineal.", tam=25)
+        frm_2 = linea_mono("w1 + ... + wk  =  a1*D1 + a2*D2", tam=24, color=ACENTO)
+        frm_3 = linea_mono(
+            "cociente  >=  (a1*f1 + a2*f2) / (a1*D1 + a2*D2)", tam=24, color=POSITIVO
+        )
+        nota_3 = linea_texto(
+            "un promedio ponderado (una mediante) de los cocientes puros f1/D1 y f2/D2",
+            tam=21,
+        )
+
+        cuerpo = VGroup(
+            nombres, paso_1, frm_1, nota_1, paso_2, frm_2, frm_3, nota_3
+        ).arrange(DOWN, aligned_edge=LEFT, buff=0.26)
+        for sangrado in (frm_1, nota_1, frm_2):
+            sangrado.shift(RIGHT * 0.55)
+        # La conclusion queda al margen y un poco mas abajo: no es parte del 2).
+        for cierre_bloque in (frm_3, nota_3):
+            cierre_bloque.shift(DOWN * 0.16)
+        cuerpo.move_to([0, -0.2, 0])
+
+        self.play(FadeIn(nombres), run_time=0.5)
+        self.play(
+            FadeIn(paso_1, shift=UP * 0.12), FadeIn(frm_1, shift=UP * 0.12), run_time=0.7
+        )
+        self.play(FadeIn(nota_1), run_time=0.45)
+        self.wait(1.1)
+        self.play(
+            FadeIn(paso_2, shift=UP * 0.12), FadeIn(frm_2, shift=UP * 0.12), run_time=0.7
+        )
+        self.wait(1.0)
+        self.play(FadeIn(frm_3, shift=UP * 0.12), FadeIn(nota_3), run_time=0.8)
+        self.wait(1.3)
+
+        matiz = linea_texto(
+            "Las capas con i > k no tocan el denominador: sacarlas solo baja el "
+            "numerador, así que sobran.",
+            tam=20,
+        ).move_to([0, -3.4, 0])
+        self.play(FadeIn(matiz), run_time=0.5)
+        self.wait(1.2)
+        return titulo_sec, VGroup(cuerpo, matiz)
+
+    def dibujar_mediante(self, titulo_sec: Text, previo: VGroup) -> None:
+        """La mediante de dos cocientes cae entre los dos: nunca baja del menor."""
+        self.play(FadeOut(previo), run_time=0.4)
+        pura_2, mediante, pura_1 = 1.0 / 3.0, 3.0 / 7.0, 1.0 / 2.0
+
+        intro = linea_texto(
+            "Con la red del ejemplo y k = 4:   f1/D1 = 2/4   y   f2/D2 = 1/3.", tam=25
+        ).next_to(titulo_sec, DOWN, buff=0.32)
+
+        recta = RectaValores(0.28, 0.55, largo=10.0)
+        zona = recta.agregar_zona(0.28, pura_2, NEGATIVO)
+        tramo = recta.agregar_tramo(pura_2, pura_1, DESTACADO)
+        marca_2 = recta.agregar_marca(pura_2, ACENTO_2, "0.333")
+        marca_med = recta.agregar_marca(mediante, POSITIVO, "0.429")
+        marca_1 = recta.agregar_marca(pura_1, ACENTO, "0.500")
+        no_llega = cruz(NEGATIVO, tam=0.13, grosor=5)
+        no_llega.move_to([(recta.x_de(0.28) + recta.x_de(pura_2)) / 2, 0.42, 0])
+        aviso = Text(
+            "ninguna mezcla llega acá",
+            font=FUENTE_TEXTO,
+            color=NEGATIVO,
+            font_size=19,
+        )
+        aviso.move_to([recta.x_de(0.28) + 1.6, 0.95, 0])
+        recta.add(no_llega, aviso)
+        recta.move_to([0, -1.3, 0])
+
+        columnas = VGroup()
+        for valor, nombre, arriba, abajo, color in (
+            (pura_2, "capa 2", "1", "3", ACENTO_2),
+            (mediante, "mediante", "2 + 1", "4 + 3", POSITIVO),
+            (pura_1, "capa 1", "2", "4", ACENTO),
+        ):
+            columna = VGroup(
+                Text(nombre, font=FUENTE_MONO, color=color, font_size=21),
+                fraccion(arriba, abajo, color=color, tam=26),
+            ).arrange(DOWN, buff=0.18)
+            columna.move_to([recta.x_de(valor), 1.2, 0])
+            columnas.add(columna)
+
+        self.play(FadeIn(intro, shift=UP * 0.12), run_time=0.6)
+        self.play(FadeIn(columnas[0]), FadeIn(columnas[2]), run_time=0.7)
+        self.wait(0.6)
+        self.play(Create(recta.eje), run_time=0.5)
+        self.play(FadeIn(marca_2), FadeIn(marca_1), run_time=0.6)
+        self.wait(0.5)
+        self.play(FadeIn(columnas[1], shift=UP * 0.15), run_time=0.7)
+        self.play(FadeIn(tramo), FadeIn(marca_med), run_time=0.6)
+        self.wait(1.0)
+        self.play(FadeIn(zona), FadeIn(no_llega), FadeIn(aviso), run_time=0.6)
+        self.wait(1.1)
+
+        # Que en escena quede solo el grupo, para que el fundido final se lleve
+        # todas las piezas de una vez.
+        piezas = (recta.eje, zona, tramo, marca_2, marca_med, marca_1, no_llega, aviso)
+        for pieza in piezas:
+            self.remove(pieza)
+        self.add(recta)
+
+        cierre = VGroup(
+            linea_texto(
+                "La mediante nunca cae por debajo de la más chica, y el cociente es aún "
+                "mayor.",
+                tam=24,
+            ),
+            linea_texto(
+                "Así que el mínimo está siempre en una capa pura: alcanza mirar M casos.",
+                tam=24,
+            ),
+        ).arrange(DOWN, buff=0.22)
+        cierre.move_to([0, -3.05, 0])
+        self.play(FadeIn(cierre[0], shift=UP * 0.12), run_time=0.6)
+        self.play(FadeIn(cierre[1], shift=UP * 0.12), run_time=0.6)
+        self.wait(1.4)
+        self.play(
+            FadeOut(intro),
+            FadeOut(columnas),
+            FadeOut(recta),
+            FadeOut(cierre),
+            FadeOut(titulo_sec),
+            run_time=0.5,
+        )
 
     # ------------------------------------------------------------------ #
 
@@ -728,5 +1015,5 @@ class ProblemaF(Scene):
         self.play(FadeIn(cierre[0], shift=UP * 0.2), run_time=0.8)
         self.play(Write(cierre[1]), run_time=1.3)
         self.play(FadeIn(cierre[2]), run_time=0.7)
-        self.wait(1.6)
+        self.wait(1.3)
         self.play(FadeOut(cierre), run_time=0.8)
