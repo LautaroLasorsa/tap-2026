@@ -31,7 +31,8 @@ D.py
 D*.in
 D.print
 H.cpp
-notas.md          # la nota de "el brute force del D falla"
+# La nota de "el brute force del D falla".
+notas.md
 
 # --- Capturas ---------------------------------------------------------------
 # `mis_envios.png` (mi lista de envios) si se versiona; el scoreboard entero no.
@@ -43,4 +44,5 @@ scoreboard_*.png
 .env.*
 !.env.example
 .ruff_cache/
-scratch_trace.py  # instrumentacion suelta del segment tree del M
+# Instrumentacion suelta del segment tree del M.
+scratch_trace.py
